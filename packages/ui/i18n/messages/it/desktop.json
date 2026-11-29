@@ -107,6 +107,7 @@
     "keep": "Tieni",
     "keepSuffix": "scansioni",
     "retentionNote": "Le scansioni con la stella si aggiungono a queste e non vengono mai eliminate per fare spazio. Una scansione di ricerca occupa pochi MB, un’intera partita circa 140 MB.",
+    "customUpdatesDisabled": "Gli aggiornamenti sono disattivati finché Scout Reporter Custom non avrà un canale di distribuzione verificato.",
     "updates": "Aggiornamenti",
     "checkUpdates": {
       "title": "Controlla aggiornamenti",

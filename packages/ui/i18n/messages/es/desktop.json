@@ -107,6 +107,7 @@
     "keep": "Guardar",
     "keepSuffix": "escaneos",
     "retentionNote": "Los escaneos destacados se guardan además de estos y nunca se borran para hacer sitio. Un escaneo de búsqueda ocupa unos pocos MB; una partida entera, unos 140 MB.",
+    "customUpdatesDisabled": "Las actualizaciones están desactivadas hasta que Scout Reporter Custom tenga un canal de distribución verificado.",
     "updates": "Actualizaciones",
     "checkUpdates": {
       "title": "Buscar actualizaciones",

@@ -1,6 +1,6 @@
 {
-  "name": "@scoutreporter/desktop",
-  "productName": "Scout Reporter",
+  "name": "@scoutreporter/desktop-custom",
+  "productName": "Scout Reporter Custom",
   "version": "0.1.0",
   "private": true,
   "description": "Scout Reporter desktop app: the website's screens plus scanning Football Manager's database.",

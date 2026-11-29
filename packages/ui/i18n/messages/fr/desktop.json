@@ -107,6 +107,7 @@
     "keep": "Conserver",
     "keepSuffix": "scans",
     "retentionNote": "Les scans favoris sont conservés en plus et jamais supprimés pour faire de la place. Un scan de recherche occupe quelques Mo, une sauvegarde complète environ 140 Mo.",
+    "customUpdatesDisabled": "Les mises à jour sont désactivées en attendant un canal de diffusion vérifié pour Scout Reporter Custom.",
     "updates": "Mises à jour",
     "checkUpdates": {
       "title": "Rechercher les mises à jour",

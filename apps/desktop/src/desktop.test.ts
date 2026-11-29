@@ -310,10 +310,11 @@ test("the update check finds the newest desktop release and reports GitHub's err
   await assert.rejects(findLatestRelease(async () => new Response("{}", { status: 403 }), "x"), /GitHub answered 403/);
 });
 
-test("update checks are on unless turned off", () => {
-  assert.equal(normaliseSettings({}).checkUpdates, true);
+test("the custom desktop keeps update checks off for legacy and new settings", () => {
+  assert.equal(normaliseSettings({}).checkUpdates, false);
+  assert.equal(normaliseSettings({ checkUpdates: true }).checkUpdates, false);
   assert.equal(normaliseSettings({ checkUpdates: false }).checkUpdates, false);
-  assert.equal(normaliseSettings({ checkUpdates: "no" }).checkUpdates, true);
+  assert.equal(normaliseSettings({ checkUpdates: "no" }).checkUpdates, false);
 });
 
 test("usage stats are on unless turned off", () => {

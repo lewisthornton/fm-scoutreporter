@@ -107,6 +107,7 @@
     "keep": "보관",
     "keepSuffix": "개 스캔",
     "retentionNote": "별표한 스캔은 이와 별도로 보관되며, 공간 확보를 위해 삭제되지 않습니다. 검색 스캔은 몇 MB, 세이브 전체는 약 140 MB입니다.",
+    "customUpdatesDisabled": "Scout Reporter Custom의 배포 채널이 검증될 때까지 업데이트가 비활성화됩니다.",
     "updates": "업데이트",
     "checkUpdates": {
       "title": "업데이트 확인",

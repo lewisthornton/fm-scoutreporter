@@ -1,9 +1,6 @@
 name: Desktop app
 
-# Builds the Windows installer (unsigned) for pull requests that touch the desktop app, the reader or
-# the shared packages, runs the reader's and the app's tests and the end-to-end smoke test, and
-# uploads the installer as an artifact. Releases are built by desktop-release.yml from a
-# `desktop-vX.Y.Z` tag; keep the build steps of the two in step.
+# Build and smoke-test an unsigned review artifact.
 
 on:
   pull_request:
@@ -69,6 +66,6 @@ jobs:
       - name: Upload installer
         uses: actions/upload-artifact@v7
         with:
-          name: scout-reporter-windows
+          name: scout-reporter-custom-windows
           path: apps/desktop/release/*.exe
           if-no-files-found: error

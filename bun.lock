@@ -24,7 +24,7 @@
       },
     },
     "apps/desktop": {
-      "name": "@scoutreporter/desktop",
+      "name": "@scoutreporter/desktop-custom",
       "version": "0.1.0",
       "devDependencies": {
         "@scoutreporter/core": "workspace:*",
@@ -538,7 +538,7 @@
 
     "@scoutreporter/core": ["@scoutreporter/core@workspace:packages/core"],
 
-    "@scoutreporter/desktop": ["@scoutreporter/desktop@workspace:apps/desktop"],
+    "@scoutreporter/desktop-custom": ["@scoutreporter/desktop-custom@workspace:apps/desktop"],
 
     "@scoutreporter/ui": ["@scoutreporter/ui@workspace:packages/ui"],
 

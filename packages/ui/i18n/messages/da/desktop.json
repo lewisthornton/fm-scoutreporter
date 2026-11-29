@@ -107,6 +107,7 @@
     "keep": "Behold",
     "keepSuffix": "scanninger",
     "retentionNote": "Scanninger med stjerne gemmes oven i disse og slettes aldrig for at gøre plads. En søgescanning fylder et par MB, et helt gemt spil cirka 140 MB.",
+    "customUpdatesDisabled": "Opdateringer er slået fra, indtil Scout Reporter Custom har en verificeret udgivelseskanal.",
     "updates": "Opdateringer",
     "checkUpdates": {
       "title": "Søg efter opdateringer",

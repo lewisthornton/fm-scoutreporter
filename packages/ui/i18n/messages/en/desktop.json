@@ -107,6 +107,7 @@
     "keep": "Keep",
     "keepSuffix": "scans",
     "retentionNote": "Starred scans are kept on top of these and never deleted to make room. A search scan takes a few MB, a whole save about 140 MB.",
+    "customUpdatesDisabled": "Updates are disabled until Scout Reporter Custom has a verified release channel.",
     "updates": "Updates",
     "checkUpdates": {
       "title": "Check for updates",

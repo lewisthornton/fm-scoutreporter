@@ -9,7 +9,7 @@
  * then the whole save. It checks the scans were read and stored, deletes them, and carries on with
  * the sample scans.
  *
- *   node apps/desktop/scripts/smoke.mjs [path to Scout Reporter.exe]
+ *   node apps/desktop/scripts/smoke.mjs [path to Scout Reporter Custom.exe]
  */
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -18,7 +18,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const desktopDir = join(dirname(fileURLToPath(import.meta.url)), "..");
-const exe = process.argv[2] ?? join(desktopDir, "release", "win-unpacked", "Scout Reporter.exe");
+const exe = process.argv[2] ?? join(desktopDir, "release", "win-unpacked", "Scout Reporter Custom.exe");
 const profile = mkdtempSync(join(tmpdir(), "sr-smoke-"));
 const debugPort = 9333;
 const sampleFile = join(desktopDir, "..", "..", "packages", "core", "fixtures", "scan-sample.json");
@@ -121,6 +121,14 @@ try {
   );
   check("the bundled fonts load", fontsOk, fontsOk ? "" : JSON.stringify(await page.eval(fonts)));
 
+  const disabledUpdate = await page.eval(`(async () => {
+    const api = window.scoutReporterDesktop;
+    await api.setSettings({ checkUpdates: true });
+    const inactive = s => !s.available && !s.latest && !s.checkedAt && !s.install && !s.checking && !s.error;
+    return inactive(await api.getUpdateState()) && inactive(await api.checkForUpdate()) && inactive(await api.installUpdate());
+  })()`);
+  check("manual check and install stay disabled", disabledUpdate);
+
   // Scan search (also F9) keeps only FM's search and your club.
   const firstScan = await page.eval("window.scoutReporterDesktop.scan('search')");
   const fmRunning = firstScan?.ok === true || firstScan?.code === "no-search";
@@ -130,7 +138,7 @@ try {
     const found = (live.searchPlayers ?? 0) + (live.searchStaff ?? 0);
     check(
       "FM is running: the scan keeps FM's search and your club",
-      live.scope === "search" && found > 0 && live.players + live.staff >= found && existsSync(join(profile, "scans", live.id, "scan.sqlite")),
+      live.scope === "search" && found > 0 && live.players + live.staff >= found && existsSync(join(profile, "Scout Reporter Custom", "scans", live.id, "scan.sqlite")),
       `FM search ${live.searchPlayers ?? 0} players and ${live.searchStaff ?? 0} staff; kept ${live.players} players, ${live.staff} staff, ${Math.round((live.bytes ?? 0) / 1e6)} MB`,
     );
     await page.eval(`window.scoutReporterDesktop.deleteSnapshot(${JSON.stringify(live.id)})`);
@@ -144,7 +152,7 @@ try {
     const whole = await page.eval("window.scoutReporterDesktop.scan('full')");
     check(
       "FM is running: a whole-save scan is read and stored as a scan database",
-      whole?.ok === true && whole.snapshot.scope !== "search" && whole.snapshot.players > 1000 && existsSync(join(profile, "scans", whole.snapshot.id, "scan.sqlite")),
+      whole?.ok === true && whole.snapshot.scope !== "search" && whole.snapshot.players > 1000 && existsSync(join(profile, "Scout Reporter Custom", "scans", whole.snapshot.id, "scan.sqlite")),
       whole?.ok ? `${whole.snapshot.players} players, ${whole.snapshot.staff} staff, ${Math.round((whole.snapshot.bytes ?? 0) / 1e6)} MB` : whole?.message,
     );
     if (whole?.ok) await page.eval(`window.scoutReporterDesktop.deleteSnapshot(${JSON.stringify(whole.snapshot.id)})`);
@@ -153,7 +161,7 @@ try {
   const stored = await page.eval("window.scoutReporterDesktop.loadSampleScan()");
   check(
     "sample scan is stored as a scan database",
-    stored?.ok === true && existsSync(join(profile, "scans", stored.snapshot.id, "scan.sqlite")) && stored.snapshot.bytes > 0,
+    stored?.ok === true && existsSync(join(profile, "Scout Reporter Custom", "scans", stored.snapshot.id, "scan.sqlite")) && stored.snapshot.bytes > 0,
     stored?.snapshot?.id ?? stored?.message,
   );
   check(

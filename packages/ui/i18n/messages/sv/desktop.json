@@ -107,6 +107,7 @@
     "keep": "Behåll",
     "keepSuffix": "skanningar",
     "retentionNote": "Stjärnmärkta skanningar sparas utöver dessa och tas aldrig bort för att göra plats. En sökskanning tar några MB, en hel sparfil ungefär 140 MB.",
+    "customUpdatesDisabled": "Uppdateringar är avstängda tills Scout Reporter Custom har en verifierad utgivningskanal.",
     "updates": "Uppdateringar",
     "checkUpdates": {
       "title": "Sök efter uppdateringar",

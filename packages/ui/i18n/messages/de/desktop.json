@@ -107,6 +107,7 @@
     "keep": "Behalten:",
     "keepSuffix": "Scans",
     "retentionNote": "Markierte Scans werden zusätzlich behalten und nie gelöscht, um Platz zu schaffen. Ein Such-Scan belegt einige MB, ein ganzer Spielstand etwa 140 MB.",
+    "customUpdatesDisabled": "Updates sind deaktiviert, bis Scout Reporter Custom einen verifizierten Veröffentlichungskanal hat.",
     "updates": "Updates",
     "checkUpdates": {
       "title": "Nach Updates suchen",
