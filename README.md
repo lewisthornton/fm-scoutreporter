@@ -1,10 +1,12 @@
-# Scout Reporter
+# Scout Reporter Custom
+
+Personal desktop fork of [Scout Reporter by Sebastian Foder](https://github.com/SebastianFoder/fm-scoutreporter). See [fork development](docs/development.md) and the [roadmap](docs/roadmap.md).
 
 Scouting tools for **Football Manager 27 and 26**. Import a player export from FM, or scan the game
 directly with the desktop app, and rank players on weighted attributes and FM27 benchmark roles.
 
-**Website:** [fmscouting.sebastianfoder.com](https://fmscouting.sebastianfoder.com) ·
-**Desktop app:** [download for Windows](https://fmscouting.sebastianfoder.com/download)
+**Upstream website:** [fmscouting.sebastianfoder.com](https://fmscouting.sebastianfoder.com) ·
+**Official desktop app:** [download for Windows](https://fmscouting.sebastianfoder.com/download)
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="apps/web/public/screenshots/squad-dark.png"><img src="apps/web/public/screenshots/squad-light.png" alt="Squad analysis: first and second eleven, thin cover and weak links"></picture>
 
@@ -47,16 +49,12 @@ a couple of seconds later. **Scan save** reads the whole save instead. No view o
 attributes (one switch turns those off). It only reads FM's memory; it never changes the game or
 your save.
 
-- **Install:** download `Scout-Reporter-Setup-<version>.exe` from the
-  [download page](https://fmscouting.sebastianfoder.com/download) or the
-  [desktop releases](https://github.com/SebastianFoder/fm-scoutreporter/releases?q=%22Scout+Reporter+desktop%22&expanded=true).
-  It is not code-signed yet, so SmartScreen warns on first run: **More info** > **Run anyway**.
+- **Custom installer:** build the unsigned review installer with `bun run desktop:dist` on Windows. Its filename starts with `Scout-Reporter-Custom-Setup-`.
 - **Supported:** FM27 (27.0 and 27.1) and FM26 (26.3) on Windows, from Steam, Epic or Game Pass. A big FM
   patch can move the data the reader looks for; the app warns when the game version differs. Mac is
   planned.
-- **Updates:** the app tells you when a new version is out; **Update now** downloads it, checks its
-  SHA-256 and installs it. Settings, scans, weights and formations are kept.
-- Scans are stored under `%APPDATA%\Scout Reporter\scans`.
+- **Updates:** disabled pending a verified fork channel.
+- Scans are stored under `%APPDATA%\Scout Reporter Custom\scans`.
 
 ## Development
 
@@ -82,15 +80,9 @@ bun run desktop:dist     # Windows installer in apps/desktop/release
 | `packages/ui` | Shared React components and screens, styles and Storybook |
 | `reader` | C# memory reader for FM ([README](reader/README.md), [re-pinning after a patch](reader/REPIN.md), [speed](reader/PERFORMANCE.md)) |
 
-## Releases
+## Fork builds
 
-- **Website:** [semantic-release](https://github.com/semantic-release/semantic-release) publishes a
-  release (`vX.Y.Z`, `CHANGELOG.md`) when `feat:` or `fix:` commits land on `master`, so use
-  [Conventional Commits](https://www.conventionalcommits.org/).
-- **Desktop:** released by hand. Run **Actions > Desktop release > Run workflow** with a version, or
-  `gh workflow run desktop-release.yml -f version=0.2.0`. It tags `desktop-v0.2.0`, tests, builds
-  and smoke-tests the installer and publishes it with a checksum. Pushing a `desktop-v*` tag also
-  works, except on a `[skip ci]` commit.
+The Windows workflow builds a review artifact. Production publication and desktop updates are disabled pending a separately approved fork release channel.
 
 ## Credits
 

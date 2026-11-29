@@ -2,21 +2,8 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import type { DesktopSettings, UpdateState } from "@scoutreporter/core/desktop/bridge";
-import { Button } from "@scoutreporter/ui/components/Button";
+import type { DesktopSettings } from "@scoutreporter/core/desktop/bridge";
 import { useDesktop } from "./DesktopProvider";
-
-/** Under "Check for updates": what the last check found. */
-function UpdateStatusLine({ update }: { update: UpdateState }) {
-  const t = useTranslations("desktop.settings");
-  let text: string;
-  if (update.checking) text = t("checking");
-  else if (update.error) text = update.error;
-  else if (update.available && update.latest) text = t("updateAvailable", { latest: update.latest.version, current: update.current });
-  else if (update.checkedAt) text = t("upToDate", { current: update.current });
-  else text = t("version", { current: update.current });
-  return <span className={`mt-1 block text-[13px] ${update.error ? "text-red" : "text-muted"}`}>{text}</span>;
-}
 
 /** A number setting that is saved when you leave the field or press Enter (not on every key). */
 function NumberSetting({
@@ -86,7 +73,7 @@ export function DesktopSettingsPanel() {
   const desktop = useDesktop();
   const t = useTranslations("desktop.settings");
   if (!desktop) return null;
-  const { settings, updateSettings, reloadActive, loading, update, checkForUpdate } = desktop;
+  const { settings, updateSettings, reloadActive, loading, update } = desktop;
   if (!settings) return <p className="text-sm text-muted">{t("loading")}</p>;
   /** A setting that changes what the screens get: save it, then load the scan in use again. */
   const applyAndReload = (patch: Partial<DesktopSettings>) => void updateSettings(patch).then(() => reloadActive());
@@ -135,20 +122,13 @@ export function DesktopSettingsPanel() {
 
       <section className="space-y-3 border-t border-line pt-4">
         <h3 className="section-title">{t("updates")}</h3>
-        <Toggle title={t("checkUpdates.title")} checked={settings.checkUpdates} onChange={(checkUpdates) => void updateSettings({ checkUpdates })}>
-          {t("checkUpdates.body")}
-          {update && <UpdateStatusLine update={update} />}
-        </Toggle>
-        <Button size="sm" color="alt" variant="outline" disabled={!update || update.checking} onClick={() => void checkForUpdate()}>
-          {update?.checking ? t("checking") : t("checkNow")}
-        </Button>
+        <p className="text-sm">{t("customUpdatesDisabled")}</p>
+        {update && <p className="text-[13px] text-muted">{t("version", { current: update.current })}</p>}
       </section>
 
       <section className="space-y-3 border-t border-line pt-4">
         <h3 className="section-title">{t("privacy")}</h3>
-        <Toggle title={t("usageStats.title")} checked={settings.usageStats} onChange={(usageStats) => void updateSettings({ usageStats })}>
-          {t("usageStats.body")}
-        </Toggle>
+        <p className="text-sm">{t("customUsageStatsDisabled")}</p>
       </section>
     </div>
   );

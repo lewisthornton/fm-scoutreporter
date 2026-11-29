@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useLocale } from "next-intl";
+import { DESKTOP_BUILD } from "../desktop/target";
 
 /** The parts of Umami's tracker (window.umami) used here. */
 interface Umami {
@@ -28,6 +29,7 @@ function whenTracker(fn: (u: Umami) => void): () => void {
 
 /** A custom Umami event, if the tracker is there (not in dev, Storybook or with stats off). */
 export function trackEvent(name: string, data?: Record<string, string>) {
+  if (DESKTOP_BUILD) return;
   try {
     umami()?.track(name, data);
   } catch {

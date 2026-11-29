@@ -107,6 +107,7 @@
     "keep": "Tieni",
     "keepSuffix": "scansioni",
     "retentionNote": "Le scansioni con la stella si aggiungono a queste e non vengono mai eliminate per fare spazio. Una scansione di ricerca occupa pochi MB, un’intera partita circa 140 MB.",
+    "customUpdatesDisabled": "Gli aggiornamenti sono disattivati finché Scout Reporter Custom non avrà un canale di distribuzione verificato.",
     "updates": "Aggiornamenti",
     "checkUpdates": {
       "title": "Controlla aggiornamenti",
@@ -118,6 +119,7 @@
     "upToDate": "Hai la versione più recente ({current}).",
     "version": "Versione {current}.",
     "privacy": "Privacy",
+    "customUsageStatsDisabled": "Le statistiche di utilizzo sono disattivate in Scout Reporter Custom.",
     "usageStats": {
       "title": "Invia statistiche d’uso anonime",
       "body": "Conta quali schermate vengono aperte, per capire cosa si usa. Vanno al server di statistiche dello sviluppatore, non impostano cookie e non includono mai la tua partita, le scansioni, i giocatori o qualsiasi cosa che ti identifichi."

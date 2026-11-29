@@ -15,7 +15,6 @@ import { DesktopProvider } from "@scoutreporter/ui/desktop/DesktopProvider";
 import { PlayerPanelProvider } from "@scoutreporter/ui/components/PlayerPanel";
 import { SettingsProvider } from "@scoutreporter/ui/components/Settings";
 import { DESKTOP_BUILD } from "@scoutreporter/ui/desktop/target";
-import { DesktopAnalytics } from "@scoutreporter/ui/desktop/DesktopAnalytics";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { clientMessages } from "@scoutreporter/ui/i18n/messages";
@@ -142,10 +141,8 @@ export default async function RootLayout({
                   <HighlightedAttributesProvider>
                     {/* Desktop app only: scanning FM and stored scans. A pass-through on the website. */}
                     <DesktopProvider>
-                    {/* Desktop app only: its own Umami site, behind the usage stats setting. */}
-                    {DESKTOP_BUILD && <DesktopAnalytics />}
                     {/* The page language as the Umami session's "locale" (page views drop the /da prefix). */}
-                    <LocaleAnalytics />
+                    {!DESKTOP_BUILD && <LocaleAnalytics />}
                     {/* Clicking a player opens them in a side panel (PlayerLink). */}
                     <PlayerPanelProvider>
                     {/* Settings (the gear in the header): weights, columns, look, and the desktop app's own. */}
@@ -156,7 +153,11 @@ export default async function RootLayout({
                       <footer className="border-t border-line">
                         <div className="mx-auto flex max-w-7xl flex-wrap items-start justify-between gap-x-6 gap-y-2 px-5 py-4 text-[13px] text-muted">
                           {/* Breadcrumb to Sebastian Foder's other projects, from sebastianfoder.com/badge.js. */}
-                          <sf-hub project="fm-scouting" style={PROJECT_HUB_STYLE} />
+                          {DESKTOP_BUILD ? (
+                            <a href={PROJECT_HUB_ORIGIN} target="_blank" rel="noreferrer" className="link">
+                              Scout Reporter · Sebastian Foder
+                            </a>
+                          ) : <sf-hub project="fm-scouting" style={PROJECT_HUB_STYLE} />}
                           <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-4 gap-y-1">
                             {FOOTER_LINKS.map((l) => (
                               <Link key={l.href} href={l.href} className="link">
@@ -172,7 +173,7 @@ export default async function RootLayout({
                           </nav>
                         </div>
                       </footer>
-                      <Script src={`${PROJECT_HUB_ORIGIN}/badge.js`} strategy="lazyOnload" />
+                      {!DESKTOP_BUILD && <Script src={`${PROJECT_HUB_ORIGIN}/badge.js`} strategy="lazyOnload" />}
                     </div>
                     </SettingsProvider>
                     </PlayerPanelProvider>
@@ -184,21 +185,21 @@ export default async function RootLayout({
           </WeightProvider>
         </AttributeColorProvider>
         </NextIntlClientProvider>
-        {/* Self-hosted Umami analytics for the website (the desktop app's is DesktopAnalytics). data-domains
+        {/* Self-hosted Umami analytics for the website. data-domains
             skips localhost and Vercel previews; client-side navigations are tracked by the script itself. */}
-        {/* Both builds: before every send, player IDs in the URL become [id] (one /players/[id] row) and
-            the language prefix is dropped (/da/players counts as /players). */}
-        <Script id="umami-before-send" strategy="beforeInteractive">
-          {UMAMI_SCRIPT}
-        </Script>
         {!DESKTOP_BUILD && (
-          <Script
-            src={UMAMI_SRC}
-            data-website-id={UMAMI_WEBSITE_ID}
-            data-domains="fmscouting.sebastianfoder.com"
-            data-before-send={UMAMI_BEFORE_SEND}
-            strategy="afterInteractive"
-          />
+          <>
+            <Script id="umami-before-send" strategy="beforeInteractive">
+              {UMAMI_SCRIPT}
+            </Script>
+            <Script
+              src={UMAMI_SRC}
+              data-website-id={UMAMI_WEBSITE_ID}
+              data-domains="fmscouting.sebastianfoder.com"
+              data-before-send={UMAMI_BEFORE_SEND}
+              strategy="afterInteractive"
+            />
+          </>
         )}
       </body>
     </html>

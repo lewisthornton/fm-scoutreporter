@@ -1,4 +1,6 @@
 import { Link } from "@scoutreporter/ui/i18n/navigation";
+import { redirect } from "next/navigation";
+import { DESKTOP_BUILD } from "@scoutreporter/ui/desktop/target";
 import type { ReactNode } from "react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { intlTag } from "@scoutreporter/ui/i18n/locales";
@@ -29,6 +31,7 @@ const TAGS = {
 };
 
 export default async function DownloadPage() {
+  if (DESKTOP_BUILD) redirect("/desktop");
   const release = await latestDesktopRelease();
   const locale = await getLocale();
   const t = await getTranslations("download");

@@ -151,9 +151,9 @@ export interface DesktopSettings {
   database: "men" | "women" | "both";
   /** Hide CA, PA and hidden attributes (for players who consider them cheating). */
   hideHidden: boolean;
-  /** Ask GitHub for a newer version when the app starts and every few hours. */
+  /** Legacy preference, normalised to false in the custom desktop. */
   checkUpdates: boolean;
-  /** Send anonymous page views to the self-hosted Umami (stats.sebastianfoder.com). Nothing from the save. */
+  /** Legacy preference, normalised to false in the custom desktop. */
   usageStats: boolean;
   /**
    * The language picked in the header (a locale code like "fr"), or null to follow Windows. The app
@@ -168,8 +168,8 @@ export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
   hotkey: true,
   database: "men",
   hideHidden: false,
-  checkUpdates: true,
-  usageStats: true,
+  checkUpdates: false,
+  usageStats: false,
   language: null,
 };
 
@@ -236,13 +236,9 @@ export interface DesktopBridge {
   openDataFolder(): Promise<void>;
   /** What the app knows about updates now (no new check). */
   getUpdateState(): Promise<UpdateState>;
-  /** Ask GitHub for the newest version now. */
+  /** Compatibility endpoint returning the disabled update state in custom builds. */
   checkForUpdate(): Promise<UpdateState>;
-  /**
-   * Download the newest version, check it against the release's SHA-256, and install it over this
-   * one: the installer replaces the program only, so settings, scans, weights, highlights and
-   * formations stay. The app closes and starts again by itself. Resolves only when it fails.
-   */
+  /** Compatibility endpoint returning the disabled state without launching an installer. */
   installUpdate(): Promise<UpdateState>;
   /** Every change in the update state (checks, download progress). Returns an unsubscribe. */
   onUpdateState(listener: (state: UpdateState) => void): () => void;
@@ -282,8 +278,8 @@ export function normaliseSettings(value: unknown): DesktopSettings {
     hotkey: typeof v.hotkey === "boolean" ? v.hotkey : DEFAULT_DESKTOP_SETTINGS.hotkey,
     database: v.database === "women" || v.database === "both" ? v.database : "men",
     hideHidden: v.hideHidden === true,
-    checkUpdates: v.checkUpdates !== false,
-    usageStats: v.usageStats !== false,
+    checkUpdates: false, // The custom desktop has no release channel.
+    usageStats: false,
     // A short language code; the page server ignores one it doesn't have.
     language: typeof v.language === "string" && /^[a-z]{2,3}$/.test(v.language) ? v.language : null,
   };

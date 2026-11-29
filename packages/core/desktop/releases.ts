@@ -1,8 +1,6 @@
 /**
- * Desktop app releases on GitHub. Desktop releases are tagged `desktop-vX.Y.Z`
- * (.github/workflows/desktop-release.yml) and share the release list with the website's
- * semantic-release releases (vX.Y.Z), so GitHub's "latest" cannot be used: the list is searched.
- * Used by the website's /download page and by the desktop app's update check.
+ * Official release metadata for the upstream website download page. The custom desktop build
+ * redirects that page and does not connect its update IPC handlers to this selector.
  */
 
 export const GITHUB_REPO = "SebastianFoder/fm-scoutreporter";

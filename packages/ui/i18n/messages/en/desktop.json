@@ -107,6 +107,7 @@
     "keep": "Keep",
     "keepSuffix": "scans",
     "retentionNote": "Starred scans are kept on top of these and never deleted to make room. A search scan takes a few MB, a whole save about 140 MB.",
+    "customUpdatesDisabled": "Updates are disabled until Scout Reporter Custom has a verified release channel.",
     "updates": "Updates",
     "checkUpdates": {
       "title": "Check for updates",
@@ -118,6 +119,7 @@
     "upToDate": "You have the newest version ({current}).",
     "version": "Version {current}.",
     "privacy": "Privacy",
+    "customUsageStatsDisabled": "Usage statistics are disabled in Scout Reporter Custom.",
     "usageStats": {
       "title": "Send anonymous usage stats",
       "body": "Counts which screens are opened, to see what gets used. It goes to the developer's own stats server, sets no cookies, and never includes your save, scans, players or anything that identifies you."

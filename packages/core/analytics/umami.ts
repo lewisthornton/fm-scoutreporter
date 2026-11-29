@@ -1,9 +1,8 @@
 /**
- * Self-hosted Umami (stats.sebastianfoder.com): shared by the website's and the desktop app's tracker
- * tags in apps/web/app/layout.tsx and packages/ui/desktop/DesktopAnalytics.tsx.
+ * Self-hosted website analytics (stats.sebastianfoder.com), used by apps/web/app/layout.tsx.
  */
 
-/** One Umami website for both builds; the desktop app's views are tagged "desktop" (hostname "app"). */
+/** Website tracker configuration. */
 export const UMAMI_SRC = "https://stats.sebastianfoder.com/app.js";
 export const UMAMI_WEBSITE_ID = "465aa84c-1243-4e51-9bc5-b7b3691f71ce";
 

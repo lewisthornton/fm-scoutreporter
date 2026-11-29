@@ -107,6 +107,7 @@
     "keep": "Behåll",
     "keepSuffix": "skanningar",
     "retentionNote": "Stjärnmärkta skanningar sparas utöver dessa och tas aldrig bort för att göra plats. En sökskanning tar några MB, en hel sparfil ungefär 140 MB.",
+    "customUpdatesDisabled": "Uppdateringar är avstängda tills Scout Reporter Custom har en verifierad utgivningskanal.",
     "updates": "Uppdateringar",
     "checkUpdates": {
       "title": "Sök efter uppdateringar",
@@ -118,6 +119,7 @@
     "upToDate": "Du har den senaste versionen ({current}).",
     "version": "Version {current}.",
     "privacy": "Integritet",
+    "customUsageStatsDisabled": "Användningsstatistik är avstängd i Scout Reporter Custom.",
     "usageStats": {
       "title": "Skicka anonym användningsstatistik",
       "body": "Räknar vilka skärmar som öppnas, för att se vad som används. Den skickas till utvecklarens egen statistikserver, sätter inga cookies och innehåller aldrig din sparfil, dina skanningar, spelare eller något som identifierar dig."

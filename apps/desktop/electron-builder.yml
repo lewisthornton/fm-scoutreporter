@@ -1,7 +1,7 @@
 # electron-builder config for the Windows installer (bun run desktop:dist).
 # Unsigned for now: Windows SmartScreen warns on first run (More info, Run anyway).
-appId: com.sebastianfoder.scoutreporter
-productName: Scout Reporter
+appId: com.lewisthornton.scoutreporter.custom
+productName: Scout Reporter Custom
 copyright: Copyright (c) 2026 Sebastian Foder
 directories:
   output: release
@@ -24,6 +24,7 @@ extraResources:
   - from: ../../packages/core/fixtures/scan-sample.json
     to: sample/scan-sample.json
 afterPack: scripts/after-pack.cjs
+publish: null
 asar: true
 npmRebuild: false
 win:
@@ -32,12 +33,12 @@ win:
   target:
     - target: nsis
       arch: [x64]
-  artifactName: Scout-Reporter-Setup-${version}.${ext}
+  artifactName: Scout-Reporter-Custom-Setup-${version}.${ext}
 nsis:
   oneClick: false
   perMachine: false
-  allowToChangeInstallationDirectory: true
+  allowToChangeInstallationDirectory: false
   createDesktopShortcut: true
-  shortcutName: Scout Reporter
+  shortcutName: Scout Reporter Custom
   installerIcon: build/icon.ico
   uninstallerIcon: build/icon.ico
