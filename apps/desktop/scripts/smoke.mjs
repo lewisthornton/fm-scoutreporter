@@ -12,7 +12,7 @@
  *   node apps/desktop/scripts/smoke.mjs [path to Scout Reporter Custom.exe]
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,6 +25,10 @@ const sampleFile = join(desktopDir, "..", "..", "packages", "core", "fixtures", 
 const sample = JSON.parse(readFileSync(sampleFile, "utf8"));
 const samplePlayer = sample.players[0];
 
+// Simulate a legacy profile that opted into analytics.
+const legacyProfile = join(profile, "Scout Reporter Custom");
+mkdirSync(legacyProfile);
+writeFileSync(join(legacyProfile, "settings.json"), JSON.stringify({ usageStats: true }));
 const app = spawn(exe, [`--remote-debugging-port=${debugPort}`, `--user-data-dir=${profile}`], { stdio: "ignore" });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -52,24 +56,35 @@ function cdp(url) {
   const ws = new WebSocket(url);
   let id = 0;
   const pending = new Map();
+  const requests = [];
   ws.onmessage = (e) => {
     const msg = JSON.parse(e.data);
+    if (msg.method === "Network.requestWillBeSent") {
+      requests.push({ url: msg.params.request.url, type: msg.params.type });
+    }
     if (msg.id && pending.has(msg.id)) {
       pending.get(msg.id)(msg);
       pending.delete(msg.id);
     }
   };
   const ready = new Promise((r) => (ws.onopen = r));
+  async function command(method, params = {}) {
+    const n = ++id;
+    const res = new Promise((r) => pending.set(n, r));
+    ws.send(JSON.stringify({ id: n, method, params }));
+    const msg = await res;
+    if (msg.error) throw new Error(msg.error.message);
+    return msg.result;
+  }
   return {
     ready,
+    command,
+    requests,
     close: () => ws.close(),
     async eval(expression) {
-      const n = ++id;
-      const res = new Promise((r) => pending.set(n, r));
-      ws.send(JSON.stringify({ id: n, method: "Runtime.evaluate", params: { expression, awaitPromise: true, returnByValue: true } }));
-      const msg = await res;
-      if (msg.result?.exceptionDetails) throw new Error(msg.result.exceptionDetails.exception?.description ?? "evaluation failed");
-      return msg.result?.result?.value;
+      const result = await command("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+      if (result?.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? "evaluation failed");
+      return result?.result?.value;
     },
   };
 }
@@ -99,6 +114,21 @@ const navigate = async (page, path) => {
   await waitFor(page, `location.href === ${url} && document.readyState === "complete"`);
 };
 
+const forbiddenRequest = ({ url, type }) => {
+  const origin = new URL(url).origin;
+  return ["https://stats.sebastianfoder.com", "https://sebastianfoder.com"].includes(origin) ||
+    (type === "Script" && /^https?:\/\//.test(url));
+};
+
+async function checkNoRemoteScripts(page) {
+  const resources = await page.eval(`[
+    ...performance.getEntriesByType("resource").map(r => ({ url: r.name, type: r.initiatorType === "script" ? "Script" : r.initiatorType })),
+    ...Array.from(document.scripts).filter(s => s.src).map(s => ({ url: s.src, type: "Script" }))
+  ]`);
+  const forbidden = resources.filter(forbiddenRequest);
+  check("no remote executable scripts or upstream telemetry resources in the document", forbidden.length === 0, JSON.stringify(forbidden));
+}
+
 try {
   const page = cdp(await pageSocket());
   await page.ready;
@@ -112,6 +142,24 @@ try {
     await page.eval("location.href").catch(() => "page unreachable"),
   );
   check("Node is not exposed to the page", (await page.eval("typeof require === 'undefined' && typeof process === 'undefined'")) === true);
+  check("legacy usage statistics preference loads disabled", (await page.eval("window.scoutReporterDesktop.getSettings()")).usageStats === false);
+  await checkNoRemoteScripts(page);
+  // Attach the network observer before reloading so early requests and later lazy scripts are covered.
+  await page.command("Network.enable");
+  const previousDocument = await page.eval("performance.timeOrigin");
+  await page.command("Page.reload", { ignoreCache: true });
+  check("reload after enabling network observation", await waitFor(page, `performance.timeOrigin !== ${previousDocument} && document.readyState === "complete" && !!window.scoutReporterDesktop`));
+  const statsDisabled = await page.eval(`(async () => {
+    const api = window.scoutReporterDesktop;
+    const written = await api.setSettings({ usageStats: true });
+    const read = await api.getSettings();
+    return written.usageStats === false && read.usageStats === false;
+  })()`);
+  check("IPC cannot enable usage statistics", statsDisabled);
+  check("persisted usage statistics remain disabled", JSON.parse(readFileSync(join(legacyProfile, "settings.json"), "utf8")).usageStats === false);
+  check("footer credits the upstream author locally", await page.eval(
+    `!!document.querySelector('footer a[href="https://sebastianfoder.com"]') && !document.querySelector("sf-hub")`,
+  ));
   // The bundled fonts come through the scoutreporter:// handler; when they fail, the window quietly
   // falls back to a system font with faked bold.
   const fonts = "[...document.fonts].map((f) => `${f.family} ${f.status}`)";
@@ -237,6 +285,10 @@ try {
     if (shown) withImport.push(path);
   }
   check("no CSV import panel in the app", withImport.length === 0, withImport.join(", "));
+  await checkNoRemoteScripts(page);
+  const forbidden = page.requests.filter(forbiddenRequest);
+  check("network observer captured requests after reload and navigation", page.requests.length > 0);
+  check("no upstream telemetry or external script requests during smoke", forbidden.length === 0, JSON.stringify(forbidden));
   page.close();
 } catch (e) {
   check("smoke test ran", false, e.message);

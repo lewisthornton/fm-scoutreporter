@@ -119,6 +119,7 @@
     "upToDate": "Tienes la versión más reciente ({current}).",
     "version": "Versión {current}.",
     "privacy": "Privacidad",
+    "customUsageStatsDisabled": "Las estadísticas de uso están desactivadas en Scout Reporter Custom.",
     "usageStats": {
       "title": "Enviar estadísticas de uso anónimas",
       "body": "Cuenta qué pantallas se abren, para ver qué se usa. Se envía al servidor de estadísticas del propio desarrollador, no usa cookies y nunca incluye tu partida, escaneos, jugadores ni nada que te identifique."

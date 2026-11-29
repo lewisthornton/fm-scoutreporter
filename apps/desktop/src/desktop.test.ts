@@ -317,10 +317,11 @@ test("the custom desktop keeps update checks off for legacy and new settings", (
   assert.equal(normaliseSettings({ checkUpdates: "no" }).checkUpdates, false);
 });
 
-test("usage stats are on unless turned off", () => {
-  assert.equal(normaliseSettings({}).usageStats, true);
-  assert.equal(normaliseSettings({ usageStats: false }).usageStats, false);
-  assert.equal(normaliseSettings({ usageStats: "no" }).usageStats, true);
+test("custom desktop usage stats remain disabled for all settings inputs", () => {
+  for (const usageStats of [undefined, true, false, "no", "true", 1, null, {}]) {
+    assert.equal(normaliseSettings({ usageStats }).usageStats, false);
+  }
+  assert.equal(normaliseSettings({}).usageStats, false);
 });
 
 test("the language setting is a short language code or null (follow Windows)", () => {

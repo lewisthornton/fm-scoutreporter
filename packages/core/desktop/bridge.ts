@@ -153,7 +153,7 @@ export interface DesktopSettings {
   hideHidden: boolean;
   /** Legacy preference, normalised to false in the custom desktop. */
   checkUpdates: boolean;
-  /** Send anonymous page views to the self-hosted Umami (stats.sebastianfoder.com). Nothing from the save. */
+  /** Legacy preference, normalised to false in the custom desktop. */
   usageStats: boolean;
   /**
    * The language picked in the header (a locale code like "fr"), or null to follow Windows. The app
@@ -169,7 +169,7 @@ export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
   database: "men",
   hideHidden: false,
   checkUpdates: false,
-  usageStats: true,
+  usageStats: false,
   language: null,
 };
 
@@ -279,7 +279,7 @@ export function normaliseSettings(value: unknown): DesktopSettings {
     database: v.database === "women" || v.database === "both" ? v.database : "men",
     hideHidden: v.hideHidden === true,
     checkUpdates: false, // The custom desktop has no release channel.
-    usageStats: v.usageStats !== false,
+    usageStats: false,
     // A short language code; the page server ignores one it doesn't have.
     language: typeof v.language === "string" && /^[a-z]{2,3}$/.test(v.language) ? v.language : null,
   };

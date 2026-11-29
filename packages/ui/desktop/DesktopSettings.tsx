@@ -128,9 +128,7 @@ export function DesktopSettingsPanel() {
 
       <section className="space-y-3 border-t border-line pt-4">
         <h3 className="section-title">{t("privacy")}</h3>
-        <Toggle title={t("usageStats.title")} checked={settings.usageStats} onChange={(usageStats) => void updateSettings({ usageStats })}>
-          {t("usageStats.body")}
-        </Toggle>
+        <p className="text-sm">{t("customUsageStatsDisabled")}</p>
       </section>
     </div>
   );

@@ -119,6 +119,7 @@
     "upToDate": "Sie haben die neueste Version ({current}).",
     "version": "Version {current}.",
     "privacy": "Datenschutz",
+    "customUsageStatsDisabled": "Nutzungsstatistiken sind in Scout Reporter Custom deaktiviert.",
     "usageStats": {
       "title": "Anonyme Nutzungsstatistik senden",
       "body": "Zählt, welche Bereiche geöffnet werden, um zu sehen, was genutzt wird. Die Daten gehen an den eigenen Statistikserver des Entwicklers, setzen keine Cookies und enthalten nie Ihren Spielstand, Scans, Spieler oder etwas, das Sie identifiziert."

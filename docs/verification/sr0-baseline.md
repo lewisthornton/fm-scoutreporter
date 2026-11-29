@@ -21,4 +21,14 @@ The web build fetched Sofia Sans with `NEXT_TURBOPACK_EXPERIMENTAL_USE_SYSTEM_TL
 
 The new tests cover fork package/installer identity, profile derivation and review workflow publication controls. The changed normalisation test checks both legacy and new settings, including an explicit request to enable updates. Existing release selection, download checksum and fake-spawn tests still run against synthetic inputs. The built main bundle has no release endpoint, download helper or shared update-stage cleanup. The fork installer configuration passed the installed electron-builder schema validator.
 
-Windows CI, installer packaging, packaged smoke (including the new update IPC and isolated SQLite checks) and all twelve physical checks are pending. No CI run, real FM scan, installer publication or personal-data operation occurred during SR0. Record pass/fail and revision before accepting this milestone.
+At the original local verification stage, Windows CI and physical acceptance were pending. No real FM scan or personal-data operation was carried out in that environment.
+
+## Original Windows review CI
+
+[Run 46300514271](https://github.com/lewisthornton/fm-scoutreporter/actions/runs/46300514271) passed on feature head a0e72d5b6426d38755803b665e1235d14a63cf8b, temporary merge commit 8d6924d07deabb6c6ff3a554aca2be0d242ec4e1. The Windows installer job 141464090184 passed frozen install, 401 application tests (zero failures), 43 reader tests (zero failed or skipped), Windows reader publish, desktop compilation, installer packaging, packaged smoke and artifact upload. The logs record that FM was not running; the sample scan and absent-FM error path passed.
+
+Artifact: [scout-reporter-custom-windows](https://github.com/lewisthornton/fm-scoutreporter/actions/runs/46300514271/artifacts/15326106128), ID 15326106128. Archive SHA-256: 475d79bcce5d3dbe5ad08224d811c0c2ccf2f22eb4aec954f0d6d49032b89e46. This checksum identifies the artifact archive, not the executable within it. Job, log and artifact metadata were rechecked during closeout.
+
+Owner-reported physical acceptance produced 11 passes and one not-applicable result. See [Windows acceptance](windows.md) for the corrected desktop CSV criterion, initial F9 failure and successful diagnostic retest. The original Linux failures above remain part of the historical record.
+
+See [closeout verification](sr0-closeout.md) for the incremental telemetry change, independent audit disposition and remaining acceptance evidence.

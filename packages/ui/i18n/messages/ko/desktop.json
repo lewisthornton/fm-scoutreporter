@@ -119,6 +119,7 @@
     "upToDate": "최신 버전({current})을 사용 중입니다.",
     "version": "버전 {current}.",
     "privacy": "개인정보",
+    "customUsageStatsDisabled": "Scout Reporter Custom에서는 사용 통계가 비활성화되어 있습니다.",
     "usageStats": {
       "title": "익명 사용 통계 보내기",
       "body": "어떤 기능이 쓰이는지 알기 위해 열린 화면 수를 셉니다. 개발자의 자체 통계 서버로 전송되며, 쿠키를 사용하지 않고, 세이브, 스캔, 선수나 사용자를 식별할 수 있는 정보는 절대 포함하지 않습니다."
