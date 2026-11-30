@@ -26,6 +26,7 @@ export type StaffImportResult =
 
 type StaffDataContextValue = {
   state: StaffDataState;
+  hydrated: boolean;
   /** Parse and store a Staff view export. Rejects files with no staff columns (e.g. a player export). */
   importCsv: (csvText: string) => Promise<StaffImportResult>;
   /** Import already-parsed staff (a desktop scan). Resolves false if they could not be persisted. */
@@ -57,7 +58,7 @@ function stateForStored(stored: unknown): StaffDataState | null {
 export function StaffDataProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<StaffDataState>(EMPTY);
 
-  const { save, remove } = useStoredImport(STAFF_STORAGE_KEY, (stored) => {
+  const { save, remove, hydrated } = useStoredImport(STAFF_STORAGE_KEY, (stored) => {
     try {
       setState(stateForStored(stored) ?? EMPTY);
     } catch {
@@ -92,8 +93,8 @@ export function StaffDataProvider({ children }: { children: React.ReactNode }) {
   }, [remove]);
 
   const value = useMemo(
-    () => ({ state, importCsv, importRecords, clear }),
-    [state, importCsv, importRecords, clear],
+    () => ({ state, hydrated, importCsv, importRecords, clear }),
+    [state, hydrated, importCsv, importRecords, clear],
   );
 
   return <StaffDataContext.Provider value={value}>{children}</StaffDataContext.Provider>;

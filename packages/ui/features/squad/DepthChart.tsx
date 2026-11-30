@@ -7,6 +7,7 @@ import type { Pick, SquadAnalysis } from "@scoutreporter/core/squad/analysis";
 import { isInjured, type SquadFields } from "@scoutreporter/core/squad/squad-fields";
 import { DROP_OFF_GAP } from "@scoutreporter/core/squad/analysis";
 import { Delta, PlayerChip, SpotBadge, Tag, lastName } from "./SquadBits";
+import { PlayerLink } from "@scoutreporter/ui/components/PlayerPanel";
 
 /** Every position: starter, cover from the second eleven, the drop between them, and who else can play there. */
 export function DepthChart({
@@ -34,7 +35,7 @@ export function DepthChart({
     const f = fields.get(p.id);
     return (
       <span className="flex flex-col gap-0.5">
-        <PlayerChip name={name(p.id)} score={p.score} age={age(p.id)} label={label}>
+        <PlayerChip id={p.id} name={name(p.id)} score={p.score} age={age(p.id)} label={label}>
           {isInjured(f) && (
             <Tag tone="red" title={f?.injury ?? undefined}>
               {t("injured")}
@@ -102,7 +103,7 @@ export function DepthChart({
                             o.xi ? "text-muted" : "bg-surface"
                           }`}
                         >
-                          <span className="font-semibold">{lastName(name(o.id))}</span>
+                          <PlayerLink id={o.id} cohort="squad" className="font-semibold hover:text-accent hover:underline">{lastName(name(o.id))}</PlayerLink>
                           <span className="tabular-nums">{fixed(o.score)}</span>
                           {o.xi === 1 && <span className="text-[10px] font-bold">{t("depth.firstBadge")}</span>}
                           {o.xi === 2 && <span className="text-[10px] font-bold">{t("depth.secondBadge")}</span>}

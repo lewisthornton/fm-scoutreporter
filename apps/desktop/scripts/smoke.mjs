@@ -2,7 +2,8 @@
  * End-to-end smoke test of the built desktop app (release/win-unpacked), without Football Manager:
  * starts the app with a throwaway profile, then drives the page over the Chrome DevTools protocol.
  * Checks the bridge exists, a scan without FM fails cleanly, the sample scan is stored as a SQLite
- * scan database and loads into every screen, and Growth compares two scans.
+ * scan database and loads into every screen, Growth compares two scans, and synthetic career
+ * restrictions survive a process restart and later explicitly associated scans.
  *
  * With Football Manager running, the scan step scans the real game instead: first with the default
  * setting (FM's search and your club; refused with an explanation when FM has no search result),
@@ -28,8 +29,9 @@ const samplePlayer = sample.players[0];
 // Simulate a legacy profile that opted into analytics.
 const legacyProfile = join(profile, "Scout Reporter Custom");
 mkdirSync(legacyProfile);
-writeFileSync(join(legacyProfile, "settings.json"), JSON.stringify({ usageStats: true }));
-const app = spawn(exe, [`--remote-debugging-port=${debugPort}`, `--user-data-dir=${profile}`], { stdio: "ignore" });
+writeFileSync(join(legacyProfile, "settings.json"), JSON.stringify({ usageStats: true, language: "en" }));
+const launch = () => spawn(exe, [`--remote-debugging-port=${debugPort}`, `--user-data-dir=${profile}`], { stdio: "ignore" });
+let app = launch();
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failures = 0;
@@ -114,6 +116,81 @@ const navigate = async (page, path) => {
   await waitFor(page, `location.href === ${url} && document.readyState === "complete"`);
 };
 
+// Use the actual controls rather than writing the restriction store from the test. English is
+// the default disposable profile language, and player identities come only from the sample.
+const button = (label) => `[...document.querySelectorAll('button')].find(b => b.getAttribute('aria-label') === ${JSON.stringify(label)} || b.textContent.trim() === ${JSON.stringify(label)})`;
+const careerSelect = "document.querySelector('select[aria-label=Career]')";
+const careerInput = "document.querySelector('input[aria-label=\"Career name\"]') ?? [...document.querySelectorAll('input')].find(i => [...i.labels ?? []].some(l => l.textContent.trim() === 'Career name'))";
+const editor = "[...document.querySelectorAll('fieldset')].find(g => g.querySelector('legend')?.textContent.trim() === 'Excluded positions')";
+const exclusion = (slot) => `(${editor}) && [...(${editor}).querySelectorAll('input[type=checkbox]')].find(i => i.getAttribute('aria-label') === ${JSON.stringify(slot)} || [...i.labels ?? []].some(l => l.textContent.trim().split(/\\s+/)[0] === ${JSON.stringify(slot)}))`;
+const associated = (name) => `document.body.innerText.replace(/\\s+/g, ' ').includes(${JSON.stringify(`Scan career: ${name}`)})`;
+const selected = (name) => `${careerSelect}?.selectedOptions[0]?.textContent.trim() === ${JSON.stringify(name)}`;
+
+async function clickButton(page, label) {
+  const control = button(label);
+  if (!(await waitFor(page, `!!(${control}) && !(${control}).disabled`))) throw new Error(`Button unavailable: ${label}`);
+  await page.eval(`(${control}).click()`);
+}
+
+async function createCareer(page, name) {
+  if (!(await waitFor(page, `!!(${careerInput})`))) throw new Error("Career name input not available");
+  await page.eval(`(() => {
+    const input = ${careerInput};
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(name)});
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await clickButton(page, "Create career");
+  const option = `[...(${careerSelect})?.options ?? []].find(o => o.textContent.trim() === ${JSON.stringify(name)})`;
+  if (!(await waitFor(page, `!!(${option})`))) throw new Error(`Career was not created: ${name}`);
+  await page.eval(`(() => {
+    const select = ${careerSelect};
+    select.value = (${option}).value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  if (!(await waitFor(page, selected(name)))) throw new Error(`Career was not selected: ${name}`);
+}
+
+async function reopenOriginalSample(page) {
+  await navigate(page, "/desktop");
+  const row = "[...document.querySelectorAll('main li')].find(li => li.innerText.includes('Smoke test scan'))";
+  if (await waitFor(page, `(${row})?.innerText.includes('In use')`, 1000)) return;
+  const use = `[...(${row})?.querySelectorAll('button') ?? []].find(b => b.textContent.trim() === 'Use' && !b.disabled)`;
+  if (!(await waitFor(page, `!!(${use})`))) throw new Error("Original sample scan unavailable");
+  await page.eval(`(${use}).click()`);
+  if (!(await waitFor(page, `(${row})?.innerText.includes('In use')`))) throw new Error("Original sample never became active");
+}
+
+async function expectExclusion(page, slot, checked, enabled) {
+  const control = `(${exclusion(slot)})`;
+  return waitFor(page, `!!${control} && ${control}.checked === ${checked} && ${control}.disabled === ${!enabled}`);
+}
+
+async function editExclusion(page, slot, checked, keyboard = false) {
+  if (keyboard) {
+    const focused = await page.eval(`(() => { const input = ${exclusion(slot)}; input.focus(); return document.activeElement === input; })()`);
+    if (!focused) return false;
+    await page.command("Input.dispatchKeyEvent", { type: "keyDown", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
+    await page.command("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
+  } else {
+    await page.eval(`(${exclusion(slot)}).click()`);
+  }
+  return (await expectExclusion(page, slot, checked, true)) &&
+    (await waitFor(page, "document.body.innerText.includes('Exclusions saved.')"));
+}
+
+// Close the actual Electron window and wait for the parent process to exit, ensuring this is
+// more than a renderer reload. This exercises restart against the same disposable data root.
+async function exitApp(page) {
+  const exited = new Promise(resolve => app.once('exit', resolve));
+  await page.eval("(setTimeout(() => window.close(), 100), true)");
+  let timeout;
+  const timedOut = new Promise(resolve => { timeout = setTimeout(() => resolve(false), 10_000); });
+  const done = await Promise.race([exited.then(() => true), timedOut]);
+  clearTimeout(timeout);
+  return done;
+}
+
 const forbiddenRequest = ({ url, type }) => {
   const origin = new URL(url).origin;
   return ["https://stats.sebastianfoder.com", "https://sebastianfoder.com"].includes(origin) ||
@@ -130,7 +207,7 @@ async function checkNoRemoteScripts(page) {
 }
 
 try {
-  const page = cdp(await pageSocket());
+  let page = cdp(await pageSocket());
   await page.ready;
   // The window's target can show up while it still holds the first blank page (no preload there),
   // so wait until /desktop itself has loaded before checking anything.
@@ -242,7 +319,7 @@ try {
   const showsAgain = hidesMine && (await waitFor(page, `document.querySelector("main").innerText.includes("of ${sample.players.length}")`));
   check("the player list can hide your own players", showsAgain, toggleShown ? "" : await pageText(page));
 
-  await navigate(page, `/players/${samplePlayer.uid}`);
+  await navigate(page, `/players/${samplePlayer.uid}?source=scouting`);
   check(
     "player profile opens from the scan",
     await waitFor(page, `document.querySelector('main').innerText.includes(${JSON.stringify(samplePlayer.name)}) && document.querySelector('main').innerText.includes("Current ability")`),
@@ -289,6 +366,117 @@ try {
   const forbidden = page.requests.filter(forbiddenRequest);
   check("network observer captured requests after reload and navigation", page.requests.length > 0);
   check("no upstream telemetry or external script requests during smoke", forbidden.length === 0, JSON.stringify(forbidden));
+
+  // SR1: Richard Airey in the synthetic scan is naturally capable at DL and DR. Never use
+  // the live game result for career/restriction persistence checks, even if FM was running.
+  const twoSided = sample.players.find(p => p.club === sample.meta.myClub && p.positions.DL === 20 && p.positions.DR === 20 && Object.keys(p.positions).length === 2);
+  if (!twoSided) throw new Error("The synthetic scan must contain a D (RL) player");
+  const playerPath = `/players/${twoSided.uid}?source=squad`;
+  const careerA = "Synthetic smoke career A";
+  const careerB = "Synthetic smoke career B";
+  await reopenOriginalSample(page);
+  await createCareer(page, careerA);
+  check("SR1 new career does not automatically associate the scan", await waitFor(page, associated("Unassociated")));
+  await clickButton(page, "Associate scan");
+  check("SR1 explicit scan association is displayed", await waitFor(page, associated(careerA)));
+  const depthRow = (slot) => `[...document.querySelectorAll('section[aria-labelledby="squad-depth"] tbody tr')].find(row => row.cells[0]?.querySelector('span')?.textContent.trim() === ${JSON.stringify(slot)})`;
+  const depthHas = (slot) => `!!(${depthRow(slot)})?.querySelector('a[href*="/${twoSided.uid}?source=squad"]')`;
+  await navigate(page, "/squad");
+  check("SR1 baseline squad depth shows the synthetic player at DL and DR", await waitFor(page, `${depthHas("DL")} && ${depthHas("DR")}`));
+  await navigate(page, playerPath);
+  check("SR1 associated D (RL) has editable DL and DR", (await expectExclusion(page, "DL", false, true)) && (await expectExclusion(page, "DR", false, true)));
+  check("SR1 keyboard editing excludes DR only and acknowledges persistence", (await editExclusion(page, "DR", true, true)) && (await expectExclusion(page, "DL", false, true)));
+
+  // Both recommendation views expose the active rule and a source-specific route back to editing.
+  await navigate(page, "/squad");
+  const restrictedLink = (cohort) => `[...document.querySelectorAll('section[aria-label="Excluded positions"] a')].find(a => a.getAttribute('href')?.includes(${JSON.stringify(`/${twoSided.uid}?source=${cohort}`)}))`;
+  check("SR1 squad refresh shows active DR restriction", await waitFor(page, `!!(${restrictedLink("squad")}) && (${restrictedLink("squad")}).parentElement.innerText.includes('DR')`));
+  check("SR1 actual squad depth removes DR but retains DL", await waitFor(page, `!!(${depthRow("DR")}) && !(${depthHas("DR")}) && ${depthHas("DL")}`));
+  await page.eval(`(${restrictedLink("squad")}).click()`);
+  check("SR1 squad side panel displays saved restriction", await expectExclusion(page, "DR", true, true));
+  await page.command("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await page.command("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  check("SR1 closing side panel restores focus to player link", await waitFor(page, `document.activeElement === (${restrictedLink("squad")})`));
+  await navigate(page, "/players/best-xi");
+  check("SR1 Best XI refresh shows the same career rule", await waitFor(page, `!!(${restrictedLink("scouting")}) && (${restrictedLink("scouting")}).parentElement.innerText.includes('DR')`));
+  check("SR1 Best XI does not select the excluded player at DR", await waitFor(page, `(() => { const row = [...document.querySelectorAll('main table tbody tr')].find(r => r.cells[0]?.textContent.trim() === 'DR'); return !!row && !row.querySelector('a[href*="/${twoSided.uid}?source=scouting"]'); })()`));
+
+  // Verify the added workflow also obeyed SR0's network prohibitions before closing.
+  const beforeRestartForbidden = page.requests.filter(forbiddenRequest);
+  check("SR1 career editing makes no upstream telemetry or remote script requests", beforeRestartForbidden.length === 0, JSON.stringify(beforeRestartForbidden));
+  const exited = await exitApp(page);
+  check("SR1 app exits before restart", exited);
+  if (!exited) throw new Error("App did not exit after closing its window");
+  page.close();
+  app = launch();
+  page = cdp(await pageSocket());
+  await page.ready;
+  await page.command("Network.enable");
+  await waitFor(page, "location.pathname.startsWith('/desktop') && document.readyState === 'complete'");
+  check("SR1 selected career and scan association restore on process restart", await waitFor(page, `${associated(careerA)} && ${selected(careerA)}`));
+  await navigate(page, playerPath);
+  check("SR1 DR restriction restores on process restart", (await expectExclusion(page, "DR", true, true)) && (await expectExclusion(page, "DL", false, true)));
+
+  // A fresh capture has a different snapshot id despite carrying the same synthetic UID.
+  const recentA = await page.eval("window.scoutReporterDesktop.loadSampleScan()");
+  check("SR1 later sample stored under a new snapshot ID", recentA?.ok === true && recentA.snapshot.id !== stored?.snapshot?.id);
+  check("SR1 later scan initially has no career", await waitFor(page, associated("Unassociated")));
+  await clickButton(page, "Continue without career");
+  await navigate(page, playerPath);
+  check("SR1 continuing without association does not inherit restrictions", (await expectExclusion(page, "DR", false, false)) && (await expectExclusion(page, "DL", false, false)));
+  await clickButton(page, "Associate scan");
+  check("SR1 later explicitly associated scan restores DR exclusion", (await waitFor(page, associated(careerA))) && (await expectExclusion(page, "DR", true, true)));
+
+  await createCareer(page, careerB);
+  check("SR1 selecting a different career does not relabel existing data", (await waitFor(page, associated(careerA))) && (await expectExclusion(page, "DR", true, true)));
+  const recentB = await page.eval("window.scoutReporterDesktop.loadSampleScan()");
+  check("SR1 second career uses another stored scan", recentB?.ok === true && recentB.snapshot.id !== recentA?.snapshot?.id);
+  await waitFor(page, associated("Unassociated"));
+  await clickButton(page, "Associate scan");
+  check("SR1 same UID in career B does not inherit A's restriction", (await waitFor(page, associated(careerB))) && (await expectExclusion(page, "DR", false, true)));
+
+  await reopenOriginalSample(page);
+  check("SR1 reopening an older scan restores its original career", await waitFor(page, associated(careerA)));
+  await navigate(page, playerPath);
+  check("SR1 original restriction still present in career A", await expectExclusion(page, "DR", true, true));
+  check("SR1 removing DR saves the reversal", (await editExclusion(page, "DR", false)) && (await expectExclusion(page, "DL", false, true)));
+  await navigate(page, "/desktop");
+  await navigate(page, playerPath);
+  check("SR1 reversed restriction remains removed after navigation", (await expectExclusion(page, "DR", false, true)) && (await expectExclusion(page, "DL", false, true)));
+
+  // Audit closeout: deliberately invalidate one saved rule ONLY in this script's disposable
+  // profile, after all normal workflow checks. Never rewrite or repair the fixture afterwards.
+  check("SR1 audit fixture saves DR before integrity failure", await editExclusion(page, "DR", true));
+  const invalidated = await page.eval(`new Promise((resolve, reject) => {
+    const req = indexedDB.open('scoutreporter-careers', 1);
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const db = req.result;
+      const tx = db.transaction('records', 'readwrite');
+      let changed = false;
+      const cursor = tx.objectStore('records').openCursor();
+      cursor.onsuccess = () => {
+        const row = cursor.result;
+        if (!row) return;
+        if (row.key[0] === 'restriction' && row.key[2] === ${JSON.stringify(String(twoSided.uid))} && row.key[3] === 'DR') {
+          row.update({ ...row.value, version: 99 });
+          changed = true;
+        } else row.continue();
+      };
+      tx.oncomplete = () => { db.close(); resolve(changed); };
+      tx.onabort = () => { db.close(); reject(tx.error); };
+    };
+  })`);
+  check("SR1 audit synthetic malformed record injected", invalidated === true);
+  await navigate(page, "/squad");
+  check("SR1 audit invalid restriction pauses Squad but keeps the observed roster", await waitFor(page, `document.body.innerText.includes('Automatic recommendations are paused') && !document.querySelector('#squad-setup') && document.querySelector('section[aria-labelledby="squad-observed"]')?.innerText.includes(${JSON.stringify(twoSided.name)})`));
+  await navigate(page, "/players/best-xi");
+  check("SR1 audit invalid restriction pauses Best XI rather than reporting infeasibility", await waitFor(page, "document.body.innerText.includes('Automatic recommendations are paused') && !document.querySelector('#xi-setup') && !document.body.innerText.includes('Not enough players to fill this formation.')"));
+  await navigate(page, playerPath);
+  check("SR1 audit profile remains readable but editing and eligibility claims are disabled", await waitFor(page, `document.querySelector('main')?.innerText.includes(${JSON.stringify(twoSided.name)}) && document.body.innerText.includes('Position eligibility cannot be established.') && (${exclusion("DR")})?.disabled === true`));
+  await checkNoRemoteScripts(page);
+  const afterRestartForbidden = page.requests.filter(forbiddenRequest);
+  check("SR1 after restart makes no upstream telemetry or remote script requests", afterRestartForbidden.length === 0, JSON.stringify(afterRestartForbidden));
   page.close();
 } catch (e) {
   check("smoke test ran", false, e.message);

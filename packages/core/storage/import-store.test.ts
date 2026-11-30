@@ -1,6 +1,7 @@
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { IDBFactory } from "fake-indexeddb";
+import { newCsvDataset, encodeCsvDataset, decodeCsvDataset } from "./dataset-identity";
 import {
   importBackendKind,
   loadImport,
@@ -97,6 +98,19 @@ test("falls back to localStorage without IndexedDB, keeping legacy values in pla
   assert.equal(localStorage.getItem("importedStaffCsv"), "legacy");
   assert.equal(await writeImport("importedStaffCsv", "next"), true);
   assert.equal(localStorage.getItem("importedStaffCsv"), "next");
+});
+
+test("versioned CSV identities survive fallback, restart and subsequent migration, replacing stale legacy data", async () => {
+  const { localStorage } = setUp({ withIndexedDb: false });
+  localStorage.setItem("importedPlayersCsv", "legacy csv");
+  const dataset = newCsvDataset("Player,Unique ID\nNew player,123");
+  assert.equal(await writeImport("importedPlayersCsv", encodeCsvDataset(dataset)), true);
+  resetImportStore();
+  assert.deepEqual(decodeCsvDataset(await loadImport("importedPlayersCsv")), dataset);
+  g.indexedDB = new IDBFactory();
+  resetImportStore();
+  assert.deepEqual(decodeCsvDataset(await loadImport("importedPlayersCsv")), dataset);
+  assert.equal(localStorage.getItem("importedPlayersCsv"), null);
 });
 
 test("reports a failed write when the fallback storage is full", async () => {

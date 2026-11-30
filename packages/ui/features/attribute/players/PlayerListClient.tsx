@@ -39,6 +39,7 @@ import {
 import { compareNames } from "@scoutreporter/core/text";
 import { transferValueSortKey } from "@scoutreporter/core/best-xi/money";
 import { PlayerLink } from "@scoutreporter/ui/components/PlayerPanel";
+import { playerHref } from "@scoutreporter/ui/components/player-source";
 import { useDesktopBridge } from "@scoutreporter/ui/desktop/DesktopProvider";
 import { useTranslations } from "next-intl";
 import { useAttributeLabel, useFormatNumber } from "@scoutreporter/ui/i18n/hooks";
@@ -301,7 +302,7 @@ function NewTabPlayerLink({ uniqueId, name }: { uniqueId: string; name: string }
   const t = useTranslations("players.list");
   return (
     <Link
-      href={`/players/${uniqueId}`}
+      href={playerHref(uniqueId, "scouting")}
       target="_blank"
       rel="noopener noreferrer"
       className="inline-flex shrink-0 rounded p-1 text-muted/70 hover:bg-ink/6 hover:text-ink"

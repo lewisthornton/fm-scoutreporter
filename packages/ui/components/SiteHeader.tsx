@@ -11,6 +11,7 @@ import { useDesktopBridge } from "../desktop/DesktopProvider";
 import { UpdateBanner } from "../desktop/UpdateBanner";
 import { LanguagePicker } from "./LanguagePicker";
 import { useFormatNumber } from "../i18n/hooks";
+import { CareerBar } from "./CareerBar";
 
 /** Labels are keys in chrome.nav. */
 const NAV = [
@@ -95,6 +96,7 @@ export function SiteHeader() {
     </header>
     {/* Desktop app only: a newer version is out. */}
     <UpdateBanner />
+    <CareerBar />
     </>
   );
 }

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "../i18n/navigation";
 import { useTranslations } from "next-intl";
 import { PlayerLink } from "@scoutreporter/ui/components/PlayerPanel";
+import { growthProfileSource } from "@scoutreporter/ui/components/player-source";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { PageHeader } from "@scoutreporter/ui/components/PageHeader";
 import { Notice } from "@scoutreporter/ui/components/Notice";
@@ -55,7 +56,7 @@ export function GrowthClient() {
   const snapshots = useMemo(() => desktop?.snapshots ?? [], [desktop?.snapshots]);
   const [baseId, setBaseId] = useState<string>("");
   const [currentId, setCurrentId] = useState<string>("");
-  const [report, setReport] = useState<GrowthPage | null>(null);
+  const [result, setResult] = useState<{ base: string; current: string; sourceId: string | null; page: GrowthPage } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [minCaGain, setMinCaGain] = useState("");
@@ -69,6 +70,8 @@ export function GrowthClient() {
   // Default: the newest scan against the one before it.
   const current = currentId || snapshots[0]?.id || "";
   const base = baseId || snapshots.find((s) => s.id !== current)?.id || "";
+  const sourceId = growthProfileSource(snapshots.find(s => s.id === base), snapshots.find(s => s.id === current));
+  const report = result?.base === base && result.current === current ? result.page : null;
 
   // Filters, sorting and paging run in the scan databases (main process), debounced while typing.
   const filters = useDebounced(
@@ -93,19 +96,20 @@ export function GrowthClient() {
     });
     void bridge
       .compareSnapshots(base, current, { ...JSON.parse(filters), limit })
-      .then((page) => active && setReport(page))
+      .then((page) => active && setResult({ base, current, sourceId, page }))
       .catch((e: Error) => active && setError(e.message))
       .finally(() => active && setLoading(false));
     return () => {
       active = false;
     };
-  }, [bridge, base, current, filters, limit]);
+  }, [bridge, base, current, sourceId, filters, limit]);
 
   // A scan that kept only FM's search and your club: Growth then covers the players in both scans.
   const searchScans = [base, current].some((id) => snapshots.find((s) => s.id === id)?.scope === "search");
 
-  // Only loaded players have a profile page; the rest of the database is listed without a link.
-  const loaded = useMemo(() => new Set(playersState.players.map((p) => p.raw.uniqueId)), [playersState.players]);
+  // Never open the profile from another career or snapshot simply because the UID matches.
+  const loaded = useMemo(() => new Set(report && result?.sourceId && playersState.source?.snapshotId === result.sourceId
+    ? playersState.players.map((p) => p.raw.uniqueId) : []), [playersState.source, playersState.players, report, result]);
   const rows = report?.rows ?? [];
 
   if (!desktop) {

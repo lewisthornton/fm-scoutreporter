@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { PlayerWithGroups } from "@scoutreporter/core/players";
 import { groupPlayerAttributes } from "@scoutreporter/core/parser/attribute-grouper";
 import { isGoalkeeperPosition, type RoleScore } from "@scoutreporter/core/fm27/benchmarks";
@@ -15,6 +15,11 @@ import { useTranslations } from "next-intl";
 import { useFormatNumber, useProfileName } from "@scoutreporter/ui/i18n/hooks";
 import { useActiveWeightProfile } from "@scoutreporter/ui/components/WeightConfig";
 import { computeWeightedAverage, computeWeightedAverageOf, scaleScore } from "@scoutreporter/core/scoring";
+import { parsePositionSlots } from "@scoutreporter/core/position-slots";
+import { eligiblePositionSlots } from "@scoutreporter/core/position-eligibility";
+import { SLOT_ORDER } from "@scoutreporter/core/best-xi/formations";
+import { usePlayerRestrictions } from "@scoutreporter/ui/components/CareerProvider";
+import type { PlayerCohort } from "@scoutreporter/ui/components/player-source";
 
 /**
  * What the grades at the top follow. "fm27": the player's best FM27 role. "profile": the active weight
@@ -34,10 +39,13 @@ export function PlayerProfile({
   layout = "page",
   headingId,
   scoring = "fm27",
+  cohort,
 }: {
   player: PlayerWithGroups;
   /** Defaults to the best FM27 role; the role scores further down always show every FM27 role. */
   scoring?: PlayerScoring;
+  /** Dataset supplying the player. Without this, only a confirmed unambiguous source may edit. */
+  cohort?: PlayerCohort;
   /** "panel": one column for the side panel, with a smaller heading. */
   layout?: "page" | "panel";
   /** id for the player's name, so a surrounding dialog or panel can be labelled by it. */
@@ -131,6 +139,8 @@ export function PlayerProfile({
         {!panel && <PositionMap position={raw.position} />}
       </header>
 
+      <ExcludedPositions player={player} cohort={cohort} />
+
       {potentialGrouped && (
         <div className="flex flex-wrap items-center gap-3">
           <div role="tablist" aria-label={t("attributeView")} className="inline-flex rounded-md border border-line bg-surface p-0.5">
@@ -169,6 +179,94 @@ export function PlayerProfile({
 
       <DevelopmentPlanPanel player={player} />
     </div>
+  );
+}
+
+/** Only eligibility changes here; the profile's FM position and benchmark grades are untouched. */
+function ExcludedPositions({ player, cohort }: { player: PlayerWithGroups; cohort?: PlayerCohort }) {
+  const t = useTranslations("players.restrictions");
+  const { careerName, reason, excluded, setExcluded, clear, eligibilityUnknown } = usePlayerRestrictions(player, cohort);
+  const familiar = new Set(parsePositionSlots(player.raw.position));
+  const active = SLOT_ORDER.filter((slot) => excluded.has(slot));
+  const eligibleSlots = new Set(eligiblePositionSlots(player.raw.position, excluded));
+  const eligible = SLOT_ORDER.filter((slot) => eligibleSlots.has(slot));
+  const [feedback, setFeedback] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const pending = useRef(false);
+  const introId = useId();
+  const familiarId = useId();
+  const excludedId = useId();
+  const reasonId = useId();
+  const saving = feedback === "saving";
+
+  async function save(action: () => Promise<void>) {
+    if (pending.current || reason) return;
+    pending.current = true;
+    setFeedback("saving");
+    try {
+      await action();
+      setFeedback("saved");
+    } catch {
+      setFeedback("error");
+    } finally {
+      pending.current = false;
+    }
+  }
+
+  return (
+    <fieldset className="panel min-w-0 px-5 pb-4 pt-3" aria-describedby={`${introId}${reason ? ` ${reasonId}` : ""}`}>
+      <legend className="section-title px-1">{t("title")}</legend>
+      <p id={introId} className="text-sm text-muted">{t("intro")}</p>
+      {careerName && <p className="mt-2 text-sm font-semibold">{t("career", { name: careerName })}</p>}
+      {reason && <p id={reasonId} className="mt-2 text-sm text-muted">{t(reason)}</p>}
+      <span id={familiarId} hidden>{t("familiar")}</span>
+      <span id={excludedId} hidden>{t("excluded")}</span>
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+        {SLOT_ORDER.map((slot) => {
+          const checked = excluded.has(slot);
+          const known = familiar.has(slot);
+          return (
+            <label key={slot} className={`flex min-w-0 flex-wrap items-center gap-2 rounded border px-2 py-1.5 text-sm ${checked ? "border-red bg-red/8" : "border-line bg-surface"} ${reason ? "opacity-70" : "cursor-pointer"}`}>
+              <input
+                type="checkbox"
+                checked={checked}
+                disabled={!!reason}
+                aria-disabled={saving || undefined}
+                aria-label={slot}
+                aria-describedby={[known ? familiarId : "", checked ? excludedId : ""].filter(Boolean).join(" ") || undefined}
+                className="h-4 w-4 shrink-0 accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                onChange={(e) => void save(() => setExcluded(slot, e.target.checked))}
+              />
+              <span className="font-semibold">{slot}</span>
+              {known && <span className="text-[11px] text-muted">{t("familiar")}</span>}
+              {checked && <span className="text-[11px] font-semibold text-red">{t("excluded")}</span>}
+            </label>
+          );
+        })}
+      </div>
+      <div className="mt-3 flex flex-wrap items-start justify-between gap-2 text-sm">
+        <div>
+          {eligibilityUnknown ? <p className="text-muted">{t("eligibilityUnknown")}</p> : <>
+            <p className={active.length ? "font-semibold" : "text-muted"}>
+              {active.length ? t("active", { positions: active.join(", ") }) : t("none")}
+            </p>
+            <p className="text-muted">{eligible.length ? t("eligible", { positions: eligible.join(", ") }) : t("noEligible")}</p>
+          </>}
+        </div>
+        <button
+          type="button"
+          className="btn h-8 rounded border border-line px-2.5 text-[13px] hover:bg-surface aria-disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          disabled={!!reason}
+          aria-disabled={saving || active.length === 0}
+          onClick={() => { if (active.length) void save(clear); }}
+        >
+          {t("clear")}
+        </button>
+      </div>
+      <p role="status" className="text-sm text-muted" aria-atomic="true">
+        {feedback === "saving" ? t("saving") : feedback === "saved" && !eligibilityUnknown ? t("saved") : ""}
+      </p>
+      {feedback === "error" && <p role="alert" className="text-sm font-semibold text-red">{t("error")}</p>}
+    </fieldset>
   );
 }
 

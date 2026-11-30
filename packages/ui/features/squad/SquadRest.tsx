@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { GradeStamp } from "@scoutreporter/ui/components/GradeStamp";
+import { PlayerLink } from "@scoutreporter/ui/components/PlayerPanel";
 import type { PlayerWithGroups } from "@scoutreporter/ui/components/PlayersDataProvider";
+import type { PositionSlot } from "@scoutreporter/core/position-slots";
 import type { SlotSetting } from "@scoutreporter/core/best-xi/roles";
 import type { MemberStatus, SquadAnalysis, SquadMember } from "@scoutreporter/core/squad/analysis";
 import type { SquadColumns, SquadFields } from "@scoutreporter/core/squad/squad-fields";
@@ -31,6 +33,7 @@ export function SquadRest({
   fields,
   columns,
   showPotential,
+  excludedFor,
 }: {
   analysis: SquadAnalysis;
   slots: SlotSetting[];
@@ -38,6 +41,7 @@ export function SquadRest({
   fields: Map<string, SquadFields>;
   columns: SquadColumns | null;
   showPotential: boolean;
+  excludedFor?: (p: PlayerWithGroups) => ReadonlySet<PositionSlot>;
 }) {
   const [open, setOpen] = useState<Set<GroupId>>(new Set());
   const t = useTranslations("squad.rest");
@@ -107,6 +111,7 @@ export function SquadRest({
                     m={m}
                     slots={slots}
                     raw={byId.get(m.id)?.raw}
+                    excluded={byId.has(m.id) && excludedFor ? [...excludedFor(byId.get(m.id)!)] : []}
                     f={fields.get(m.id)}
                     columns={columns}
                     showPotential={showPotential}
@@ -148,6 +153,7 @@ function MemberRow({
   m,
   slots,
   raw,
+  excluded,
   f,
   columns,
   showPotential,
@@ -157,6 +163,7 @@ function MemberRow({
   m: SquadMember;
   slots: SlotSetting[];
   raw: PlayerWithGroups["raw"] | undefined;
+  excluded: PositionSlot[];
   f: SquadFields | undefined;
   columns: SquadColumns | null;
   showPotential: boolean;
@@ -165,6 +172,7 @@ function MemberRow({
 }) {
   const spot = m.index !== null ? slots[m.index].spot : null;
   const t = useTranslations("squad");
+  const tRestrictions = useTranslations("players.restrictions");
   const tTerms = useTranslations("fm.terms");
   const fixed = useFixed();
   const formatDays = useFormatDays();
@@ -172,7 +180,7 @@ function MemberRow({
     <tr>
       <td className={td}>
         <span className="flex items-center gap-1.5">
-          <span className="font-semibold">{raw?.player}</span>
+          <PlayerLink id={m.id} cohort="squad" className="font-semibold hover:underline">{raw?.player}</PlayerLink>
           <span className="text-[12px] text-muted">{t("ageShort", { age: m.age })}</span>
           {m.status === "injured" && (
             <Tag tone="red" title={f?.injury ?? undefined}>
@@ -185,8 +193,9 @@ function MemberRow({
           {raw?.position}
           {f?.personality && ` · ${f.personality}`}
         </span>
+        {excluded.length > 0 && <span className="block text-xs font-semibold">{tRestrictions("active", { positions: excluded.join(", ") })}</span>}
       </td>
-      <td className={td}>{spot ? <SpotBadge spot={spot} /> : <span className="text-muted">–</span>}</td>
+      <td className={td}>{spot ? <SpotBadge spot={spot} /> : <span className="text-muted">{tRestrictions("noEligiblePosition")}</span>}</td>
       <td className={td}>
         {m.score !== null ? (
           <span className="inline-flex items-center gap-1.5">

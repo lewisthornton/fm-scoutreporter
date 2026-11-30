@@ -3,6 +3,7 @@
  * so the list does not have to open every (100+ MB) scan. No Electron imports, so it is unit-tested.
  */
 import { existsSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile, copyFile } from "node:fs/promises";
 import { join } from "node:path";
 import { cleanSnapshotName, type SnapshotInfo, type SnapshotPatch } from "@scoutreporter/core/desktop/bridge";
@@ -79,7 +80,9 @@ export class SnapshotStore {
   ): Promise<{ snapshot: SnapshotInfo; deleted: string[] }> {
     const { meta, counts } = scan;
     const list = await this.list();
-    const id = snapshotId(meta.scannedAt, new Set(list.map((s) => s.id)));
+    // A pruned/deleted scan's career association must never attach to a new capture of the
+    // same timestamp. Existing timestamp-only IDs remain readable; new captures have a nonce.
+    const id = `${snapshotId(meta.scannedAt).slice(0, 40)}-${randomUUID()}`;
     const dir = this.dir(id);
     await mkdir(dir, { recursive: true });
     await rename(scanFile, this.scanFile(id));

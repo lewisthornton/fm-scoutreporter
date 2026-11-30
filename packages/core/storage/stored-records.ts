@@ -43,7 +43,9 @@ export interface StoredStaffRecords {
 
 function isRecords(value: unknown): value is { kind: "records"; version: number; source: ImportSource } {
   const v = value as { kind?: unknown; version?: unknown; source?: unknown } | null;
-  return !!v && typeof v === "object" && v.kind === "records" && v.version === 1 && typeof v.source === "object";
+  if (!v || typeof v !== "object" || v.kind !== "records" || v.version !== 1 || !v.source || typeof v.source !== "object") return false;
+  const source = v.source as Partial<ImportSource>;
+  return source.kind === "scan" && typeof source.label === "string";
 }
 
 export function isStoredPlayerRecords(value: unknown): value is StoredPlayerRecords {

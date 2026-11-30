@@ -23,6 +23,7 @@ import type {
 import { SCAN_STAFF_COLUMNS, scanLoanedOut, scanPlayers, scanStaff } from "@scoutreporter/core/scan/convert";
 import type { PlayerAttributes } from "@scoutreporter/core/types/player-attributes";
 import type { ImportSource } from "@scoutreporter/core/storage/stored-records";
+import { snapshotContextMatches } from "@scoutreporter/core/storage/dataset-identity";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useIntlLocale } from "@scoutreporter/ui/i18n/hooks";
@@ -131,6 +132,7 @@ function DesktopProviderInner({ bridge, children }: { bridge: DesktopBridge; chi
   const squad = useSquadData();
   const staff = useStaffData();
   const scanLabel = useScanLabel();
+  const tCareer = useTranslations("players.restrictions");
   const [settings, setSettings] = useState<DesktopSettings | null>(null);
   const [snapshots, setSnapshots] = useState<SnapshotInfo[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -138,7 +140,7 @@ function DesktopProviderInner({ bridge, children }: { bridge: DesktopBridge; chi
   const [progress, setProgress] = useState<ScanProgress | null>(null);
   const [lastOutcome, setLastOutcome] = useState<ScanOutcome | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [update, setUpdate] = useState<UpdateState | null>(null);
 
   useEffect(() => {
@@ -167,8 +169,6 @@ function DesktopProviderInner({ bridge, children }: { bridge: DesktopBridge; chi
     let active = true;
     void bridge.getSettings().then((s) => active && setSettings(s));
     void bridge.listSnapshots().then((list) => active && setSnapshots(list));
-    const stored = readActive();
-    if (stored) queueMicrotask(() => active && setActiveId(stored));
     return () => {
       active = false;
     };
@@ -203,16 +203,20 @@ function DesktopProviderInner({ bridge, children }: { bridge: DesktopBridge; chi
         const strip = (list: PlayerAttributes[]) => (hide ? list.map(withoutHidden) : list);
         if (stale()) return;
         const myClub = scan.meta.myClub;
-        await players.importRecords(strip(scanPlayers(scan)), {
+        let persisted = await players.importRecords(strip(scanPlayers(scan)), {
           ...source,
           ...(myClub && { loanedOut: scanLoanedOut(scan, myClub) }),
           total: scan.totalPlayers,
           ...(scan.bySearch.players && { search: scan.searchPlayers }),
         });
         if (stale()) return;
-        if (scan.meta.myClub) await squad.importRecords(strip(scanPlayers(scan, { club: scan.meta.myClub })), source);
+        if (scan.meta.myClub) {
+          const result = await squad.importRecords(strip(scanPlayers(scan, { club: scan.meta.myClub })), source);
+          if (!result.ok && !stale()) squad.clear();
+          else if (result.ok && !result.persisted) persisted = false;
+        } else squad.clear();
         if (stale()) return;
-        await staff.importRecords(scanStaff(scan), SCAN_STAFF_COLUMNS, {
+        const staffPersisted = await staff.importRecords(scanStaff(scan), SCAN_STAFF_COLUMNS, {
           ...source,
           total: scan.totalStaff,
           ...(scan.bySearch.staff && { search: scan.searchStaff }),
@@ -222,15 +226,16 @@ function DesktopProviderInner({ bridge, children }: { bridge: DesktopBridge; chi
         try {
           window.localStorage.setItem(ACTIVE_KEY, id);
         } catch {
-          // remembered for this session only
+          persisted = false;
         }
+        if (!persisted || !staffPersisted) setLoadError(tCareer("scanStorageWarning"));
       } catch (e) {
         if (!stale()) setLoadError((e as Error).message);
       } finally {
         if (!stale()) setLoading(false);
       }
     },
-    [bridge, snapshots, players, squad, staff, scanLabel],
+    [bridge, snapshots, players, squad, staff, scanLabel, tCareer],
   );
 
   const reloadActive = useCallback(async () => {
@@ -239,6 +244,23 @@ function DesktopProviderInner({ bridge, children }: { bridge: DesktopBridge; chi
 
   // The finished-scan listener is registered once; it calls the latest loadSnapshot through a ref.
   const loadSnapshotRef = useLatest(loadSnapshot);
+
+  // Restore the remembered active capture only after every stored import has loaded. If a
+  // previous import write failed or a cohort is stale, reload from the durable scan instead.
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current || !players.hydrated || !squad.hydrated || !staff.hydrated) return;
+    restored.current = true;
+    if (loadGenRef.current !== 0) return;
+    const stored = readActive();
+    if (stored && !snapshotContextMatches(stored, players.state.source, squad.state.source, staff.state.source)) {
+      void loadSnapshotRef.current(stored);
+    } else {
+      queueMicrotask(() => {
+        if (loadGenRef.current === 0) { setActiveId(stored); setLoading(false); }
+      });
+    }
+  }, [players.hydrated, squad.hydrated, staff.hydrated, players.state.source, squad.state.source, staff.state.source, loadSnapshotRef]);
 
   // Every finished scan (button or F9): refresh the list and load a successful one. A failed scan
   // is explained on the Scans page, so go there (F9 and the header button work on every page).

@@ -75,7 +75,7 @@ export function SquadUpgrades({
                       </td>
                       <td className="px-3 py-2 align-top">
                         {u.starter ? (
-                          <PlayerChip name={name(u.starter.id)} score={u.starter.score} />
+                          <PlayerChip id={u.starter.id} name={name(u.starter.id)} score={u.starter.score} />
                         ) : (
                           <span className="text-[13px] font-semibold text-red">{t("nobody")}</span>
                         )}

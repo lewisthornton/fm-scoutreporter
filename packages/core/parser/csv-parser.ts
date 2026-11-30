@@ -95,6 +95,14 @@ function normalizeHeader(h: string): string {
   return ALIASES[n] ?? n;
 }
 
+/** Persistent identity must come from a recognised header, never the legacy index fallback. */
+export function csvHasExplicitIdentity(csv: string): boolean {
+  const sourceHeader = csvLines(csv)[0];
+  const header = sourceHeader && csvLines(englishExport(sourceHeader))[0];
+  return !!header && splitCsvLine(header, detectDelimiter(header)).map(normalizeHeader)
+    .filter(h => h === "uniqueid").length === 1;
+}
+
 const NUMBER = String.raw`\d+(?:[.,]\d+)?`;
 const EXACT = new RegExp(`^${NUMBER}$`);
 const FIRST_NUMBER = new RegExp(NUMBER);
