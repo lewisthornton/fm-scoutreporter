@@ -10,16 +10,18 @@ import type { PlayerWithGroups } from "@scoutreporter/core/players";
 import { usePlayersData } from "./PlayersDataProvider";
 import { useSquadData } from "./SquadDataProvider";
 import { PlayerProfile, type PlayerScoring } from "@scoutreporter/ui/features/attribute/players/PlayerProfile";
+import { playerHref, resolvePlayerSource, type PlayerCohort } from "./player-source";
 
 type PlayerPanelValue = {
   /**
    * Show a player in the side panel. Returns false when the player is in neither the player nor
    * the squad import (the caller then lets its link open the player page as usual).
    */
-  openPlayer: (id: string, opener?: HTMLElement | null, scoring?: PlayerScoring) => boolean;
+  openPlayer: (id: string, opener?: HTMLElement | null, scoring?: PlayerScoring, cohort?: PlayerCohort) => boolean;
   close: () => void;
   /** The player in the panel, or null. */
   openId: string | null;
+  openCohort: PlayerCohort | null;
 };
 
 const PlayerPanelContext = createContext<PlayerPanelValue | null>(null);
@@ -35,21 +37,20 @@ export function PlayerPanelProvider({ children }: { children: React.ReactNode })
   const { state: squadState } = useSquadData();
   const pathname = usePathname();
   // The panel belongs to the page it was opened on: on another page it is closed.
-  const [opened, setOpened] = useState<{ id: string; path: string; scoring: PlayerScoring } | null>(null);
+  const [opened, setOpened] = useState<{ id: string; path: string; scoring: PlayerScoring; cohort: PlayerCohort; player: PlayerWithGroups } | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
-  const openId = opened && opened.path === pathname ? opened.id : null;
 
   const find = useCallback(
-    (id: string): PlayerWithGroups | undefined =>
-      playersState.players.find((p) => p.raw.uniqueId === id) ?? squadState.players.find((p) => p.raw.uniqueId === id),
+    (id: string, cohort: PlayerCohort) => resolvePlayerSource(id, playersState.players, squadState.players, cohort),
     [playersState.players, squadState.players],
   );
 
   const openPlayer = useCallback(
-    (id: string, opener?: HTMLElement | null, scoring: PlayerScoring = "fm27") => {
-      if (!find(id)) return false;
+    (id: string, opener?: HTMLElement | null, scoring: PlayerScoring = "fm27", cohort: PlayerCohort = "scouting") => {
+      const result = find(id, cohort);
+      if (result.kind !== "found") return false;
       openerRef.current = opener ?? null;
-      setOpened({ id, path: pathname, scoring });
+      setOpened({ id, path: pathname, scoring, cohort, player: result.player });
       return true;
     },
     [find, pathname],
@@ -62,13 +63,19 @@ export function PlayerPanelProvider({ children }: { children: React.ReactNode })
     openerRef.current = null;
   }, []);
 
-  const value = useMemo(() => ({ openPlayer, close, openId }), [openPlayer, close, openId]);
-  const player = openId ? find(openId) : undefined;
+  const source = opened && opened.path === pathname ? find(opened.id, opened.cohort) : undefined;
+  // A replacement dataset cannot reuse a panel opened for a previous observation, even if the
+  // new observation contains the same UID. The manager must explicitly open the new record.
+  const openId = source?.kind === "found" && source.player === opened?.player ? opened.id : null;
+  const openCohort = openId && opened ? opened.cohort : null;
+  const value = useMemo(() => ({ openPlayer, close, openId, openCohort }), [openPlayer, close, openId, openCohort]);
 
   return (
     <PlayerPanelContext.Provider value={value}>
       {children}
-      {player && opened && <PlayerSidePanel player={player} scoring={opened.scoring} onClose={close} />}
+      {openId && source?.kind === "found" && opened && (
+        <PlayerSidePanel player={source.player} cohort={source.cohort} scoring={opened.scoring} onClose={close} />
+      )}
     </PlayerPanelContext.Provider>
   );
 }
@@ -80,10 +87,12 @@ export function usePlayerPanel(): PlayerPanelValue | null {
 
 function PlayerSidePanel({
   player,
+  cohort,
   scoring,
   onClose,
 }: {
   player: PlayerWithGroups;
+  cohort: PlayerCohort;
   scoring: PlayerScoring;
   onClose: () => void;
 }) {
@@ -99,7 +108,7 @@ function PlayerSidePanel({
     if (!el) return;
     el.querySelector("[data-panel-body]")?.scrollTo?.(0, 0);
     el.focus({ preventScroll: true });
-  }, [id]);
+  }, [id, cohort]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -123,7 +132,7 @@ function PlayerSidePanel({
         <p className="text-[13px] font-semibold text-muted">{tFm("terms.player")}</p>
         <div className="flex items-center gap-1">
           <Link
-            href={`/players/${id}`}
+            href={playerHref(id, cohort)}
             className="btn h-8 gap-1.5 rounded-md px-2.5 text-[13px] text-muted hover:bg-ink/6 hover:text-ink"
           >
             <Maximize2 className="h-3.5 w-3.5" aria-hidden />
@@ -141,7 +150,7 @@ function PlayerSidePanel({
         </div>
       </div>
       <div data-panel-body className="flex-1 overflow-y-auto px-4 py-4">
-        <PlayerProfile key={id} player={player} layout="panel" headingId={headingId} scoring={scoring} />
+        <PlayerProfile key={`${cohort}:${id}`} player={player} cohort={cohort} layout="panel" headingId={headingId} scoring={scoring} />
       </div>
     </aside>,
     document.body,
@@ -156,25 +165,28 @@ function PlayerSidePanel({
 export function PlayerLink({
   id,
   scoring,
+  cohort = "scouting",
   className,
   children,
 }: {
   id: string;
   /** How the panel grades the player; pass "profile" where the page scores with the weight profile. */
   scoring?: PlayerScoring;
+  /** The dataset that supplied this link; never fall back to the other dataset for the same UID. */
+  cohort?: PlayerCohort;
   className?: string;
   children: React.ReactNode;
 }) {
   const panel = usePlayerPanel();
-  const open = panel?.openId === id;
+  const open = panel?.openId === id && panel?.openCohort === cohort;
   return (
     <Link
-      href={`/players/${id}`}
+      href={playerHref(id, cohort)}
       className={className}
       aria-current={open ? "true" : undefined}
       onClick={(e) => {
         if (!panel || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-        if (panel.openPlayer(id, e.currentTarget, scoring)) e.preventDefault();
+        if (panel.openPlayer(id, e.currentTarget, scoring, cohort)) e.preventDefault();
       }}
     >
       {children}

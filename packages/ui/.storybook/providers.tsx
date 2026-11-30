@@ -7,6 +7,7 @@ import { StaffDataProvider } from "@scoutreporter/ui/components/StaffDataProvide
 import { SquadDataProvider } from "@scoutreporter/ui/components/SquadDataProvider";
 import { WeightProvider } from "@scoutreporter/ui/components/WeightConfig";
 import { PlayerPanelProvider } from "@scoutreporter/ui/components/PlayerPanel";
+import { CareerProvider } from "@scoutreporter/ui/components/CareerProvider";
 import { SettingsProvider } from "@scoutreporter/ui/components/Settings";
 import { resetImportStoreToMemory } from "@scoutreporter/core/storage/import-store";
 import { API_FIXTURES, FIXTURE_CSV, STAFF_FIXTURE_CSV, type FixtureName } from "./fixtures";
@@ -81,11 +82,13 @@ function AppProviders({
         <PlayersDataProvider>
           <StaffDataProvider>
             <SquadDataProvider>
+              <CareerProvider>
               <HighlightedAttributesProvider>
                 <PlayerPanelProvider>
                   <SettingsProvider>{children}</SettingsProvider>
                 </PlayerPanelProvider>
               </HighlightedAttributesProvider>
+              </CareerProvider>
             </SquadDataProvider>
           </StaffDataProvider>
         </PlayersDataProvider>

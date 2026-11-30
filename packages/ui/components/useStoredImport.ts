@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   loadImport,
   readImport,
@@ -23,6 +23,8 @@ export function useStoredImport(
   legacySessionKey?: string,
 ) {
   const touched = useRef(false);
+  const revision = useRef(0);
+  const [hydrated, setHydrated] = useState(false);
   const onStoredRef = useRef(onStored);
   useEffect(() => {
     onStoredRef.current = onStored;
@@ -32,12 +34,14 @@ export function useStoredImport(
     let active = true;
     void loadImport<unknown>(key, { legacySessionKey }).then((value) => {
       if (active && !touched.current && value) onStoredRef.current(value);
+      if (active) setHydrated(true);
     });
     const unsubscribe = subscribeImports((changed) => {
       if (changed !== key) return;
+      touched.current = true;
+      const generation = ++revision.current;
       void readImport<unknown>(key).then((value) => {
-        if (!active) return;
-        touched.current = true;
+        if (!active || generation !== revision.current) return;
         onStoredRef.current(value);
       });
     });
@@ -51,6 +55,8 @@ export function useStoredImport(
   const save = useCallback(
     (value: unknown) => {
       touched.current = true;
+      revision.current++;
+      setHydrated(true);
       return writeImport(key, value);
     },
     [key],
@@ -58,8 +64,10 @@ export function useStoredImport(
 
   const remove = useCallback(() => {
     touched.current = true;
+    revision.current++;
+    setHydrated(true);
     return removeImport(key, legacySessionKey);
   }, [key, legacySessionKey]);
 
-  return { save, remove };
+  return { save, remove, hydrated };
 }

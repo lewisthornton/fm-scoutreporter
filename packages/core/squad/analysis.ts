@@ -44,6 +44,8 @@ export type Unavailable = "loan" | "injured";
 
 export interface SquadAnalysisInput {
   slots: SquadSlotInput[];
+  /** Unrestricted score candidates used only to compare the observed FM team sheet. */
+  teamSheetSlots?: SquadSlotInput[];
   players: SquadPlayerInfo[];
   /** Index of the goalkeeper slot(s): keepers age later and need cover more. */
   goalkeeperSlots?: number[];
@@ -522,7 +524,7 @@ function pairTeamSheet(
   const at = (i: number) => input.slotPositions?.[i] ?? null;
   const pickedAt = new Map(input.players.map((p) => [p.id, p.pickedAt ?? null]));
   const ours = new Set(first.filter((p): p is Pick => p !== null).map((p) => p.id));
-  const scoreAt = (id: string, i: number) => input.slots[i]?.candidates.find((c) => c.id === id)?.score ?? null;
+  const scoreAt = (id: string, i: number) => (input.teamSheetSlots ?? input.slots)[i]?.candidates.find((c) => c.id === id)?.score ?? null;
   const outPlayer = (id: string, i: number): TeamSheetPlayer => ({ id, pickedAt: pickedAt.get(id) ?? null, score: scoreAt(id, i) });
 
   const leaving = [...fm].filter((id) => !ours.has(id));

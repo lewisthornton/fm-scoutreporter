@@ -40,6 +40,18 @@ test("snapshot ids are file-name safe and unique", () => {
   assert.equal(snapshotId("2026-11-12T18:00:00Z", new Set(["2026-11-12T18-00-00Z"])), "2026-11-12T18-00-00Z-2");
 });
 
+test("a deleted capture's identity is never reused for a fresh scan at the same time", async () => {
+  const work = tempDir();
+  const store = new SnapshotStore(join(work, "scans"));
+  const time = "2026-11-12T18:00:00Z";
+  const first = await importedScan(work, time);
+  const a = await store.add(first.target, first, 2);
+  await store.delete(a.snapshot.id);
+  const next = await importedScan(work, time);
+  const b = await store.add(next.target, next, 2);
+  assert.notEqual(a.snapshot.id, b.snapshot.id);
+});
+
 test("imports the reader's lines file into a scan database, reporting progress", async () => {
   const dir = tempDir();
   const target = join(dir, "scan.sqlite");

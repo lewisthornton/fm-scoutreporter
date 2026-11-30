@@ -36,3 +36,24 @@ Keep the original evidence above. Record the new review run, feature head and in
 | 5 | Open the official app again. | Official installation and its data remain unaffected. |
 
 All five closeout checks remain unexecuted. Review CI must also pass the enhanced packaged smoke and the separate web/lint/Storybook job.
+
+## SR1 review installer targeted acceptance (pending)
+
+This is an unexecuted checklist, not a record of results. Record the SR1 review commit SHA, installer SHA-256, Windows version, FM game build, test-account paths, date and evidence beside each result. Use a disposable Windows account or VM and synthetic sample data or a disposable FM career. Preserve a backup of the existing Custom profile with both applications closed. Do not copy or modify the official app's live profile; use pre-inventoried disposable official data for isolation checks. Keep FM paused with autosave off while scanning and compare save file hashes before and after both scan modes. Close official before using F9 to avoid competing registrations.
+
+Run the packaged smoke with FM closed (`bun run desktop:smoke`) on the SR1 review build; the smoke has its own temporary profile and does not replace the installation and process-restart checks below. Do not treat a passed synthetic smoke as evidence of live FM behaviour.
+
+| # | Action | Expected result/evidence | Result |
+| --- | --- | --- | --- |
+| 1 | Install the SR1 review artifact over the existing SR0 Custom installation using its defaults. | Custom launches under its existing name, app ID, install and profile paths. Official remains separate. | Pending |
+| 2 | Open existing settings, stored scans, saved weights and formations. | Names, values and slots remain available and usable; no profile reset or unexpected association. | Pending |
+| 3 | Create a synthetic career A, rename it, and select it in the Career bar. | Career retains its identity; renamed display name appears consistently. | Pending |
+| 4 | Load the sample or a disposable scan and explicitly associate it with A. | Prior to confirmation, scan is unassociated and persistent player editing is unavailable. Confirm association and verify the displayed career. | Pending |
+| 5 | Open a suitable D (RL) player from Squad, the side panel and full profile. Exclude DR with keyboard controls, leaving DL unchecked. | Save status and active exclusion are visible; focus and labels are usable; raw FM positions and unrestricted scores are unchanged. | Pending |
+| 6 | Compare Squad and Best XI before and after the exclusion. Include depth, second XI, alternatives, best eligible fit and recruitment upgrades, plus Best XI potential/budget modes if available. | Player is never automatically assigned DR; DL remains eligible. No slot is filled by relaxing a rule. Observed FM team sheet remains unchanged. | Pending |
+| 7 | Close Custom fully, relaunch it, and reopen the associated player. | Career selection, association, DR restriction and resulting recommendations are restored. | Pending |
+| 8 | Open FM Player Search in the disposable running career and press F9. | A new scan is stored and initially unassociated. Cancelling/continuing without career leaves it usable and unrestricted; then explicitly associate it with A. | Pending |
+| 9 | Find the same UID in the later scan. | DR exclusion is restored under A, irrespective of the date or changed displayed player details. | Pending |
+| 10 | Create/select career B; verify the already-associated scan still belongs to A. Load another disposable/sample scan with the same UID and associate it with B. Reopen A's older stored scan. | Rule never leaks into B. Reopening A restores its association and rule. | Pending |
+| 11 | Remove DR, add both DL and DR, then clear all exclusions for that player in A. | Individual reversal restores eligibility; excluding both removes both; clear-all restores baseline eligibility and scores without changing other players' restrictions. | Pending |
+| 12 | Use Scan save on the same disposable running FM career; explicitly associate that record, then restart and reopen it. Verify Settings > App, official data, process shutdown and save-file hashes. | Full-save path respects the same rules; FM memory/save remains read-only; Custom updates/usage statistics disabled and official install, data and shortcuts remain isolated. Both processes exit cleanly. | Pending |

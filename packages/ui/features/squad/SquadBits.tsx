@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 import { GradeStamp } from "@scoutreporter/ui/components/GradeStamp";
 import { SLOT_LABEL, SPOT_SLOT, type FormationSpot } from "@scoutreporter/core/best-xi/formations";
 import { useFixed } from "@scoutreporter/ui/features/best-xi/PitchLineup";
+import { PlayerLink } from "@scoutreporter/ui/components/PlayerPanel";
 
 /** FM position code for a spot on the tactics pitch (DCL, AMR…), with the export position as tooltip. */
 export function SpotBadge({ spot, label }: { spot: FormationSpot; label?: string }) {
@@ -18,6 +19,7 @@ export function SpotBadge({ spot, label }: { spot: FormationSpot; label?: string
 
 /** A player with their grade stamp and score: the squad page's unit of evidence. */
 export function PlayerChip({
+  id,
   name,
   score,
   age,
@@ -25,6 +27,8 @@ export function PlayerChip({
   muted = false,
   children,
 }: {
+  /** Squad player's UID, if the chip links to their shared profile. */
+  id?: string;
   name: string;
   score: number | null;
   age?: number;
@@ -39,7 +43,11 @@ export function PlayerChip({
   return (
     <span className={`inline-flex min-w-0 items-center gap-1.5 ${muted ? "opacity-75" : ""}`}>
       {score !== null && <GradeStamp score={score} label={label ?? name} />}
-      <span className="min-w-0 truncate font-semibold">{name}</span>
+      {id === undefined ? (
+        <span className="min-w-0 truncate font-semibold">{name}</span>
+      ) : (
+        <PlayerLink id={id} cohort="squad" className="min-w-0 truncate font-semibold hover:text-accent hover:underline">{name}</PlayerLink>
+      )}
       {score !== null && <span className="text-[13px] tabular-nums text-muted">{fixed(score)}</span>}
       {age !== undefined && <span className="text-[12px] text-muted">{t("ageShort", { age })}</span>}
       {children}

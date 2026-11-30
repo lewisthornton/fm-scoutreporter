@@ -7,6 +7,8 @@ import { useTranslations } from "next-intl";
 import { useIntlLocale } from "../../i18n/hooks";
 import { ArrowLeft, RotateCcw, X } from "lucide-react";
 import { usePlayersData } from "@scoutreporter/ui/components/PlayersDataProvider";
+import { useCareerEligibility } from "@scoutreporter/ui/components/CareerProvider";
+import { RestrictedPlayers } from "@scoutreporter/ui/components/RestrictedPlayers";
 import { CsvImportPanel } from "@scoutreporter/ui/components/CsvImportPanel";
 import { NoImport } from "@scoutreporter/ui/components/ImportPanel";
 import { PageHeader } from "@scoutreporter/ui/components/PageHeader";
@@ -14,21 +16,17 @@ import { Button } from "@scoutreporter/ui/components/Button";
 import { Notice } from "@scoutreporter/ui/components/Notice";
 import { useWeightProfiles } from "@scoutreporter/ui/components/WeightConfig";
 import type { PlayerWithGroups } from "@scoutreporter/core/players";
-import { weightedAverage } from "@scoutreporter/core/fm27/benchmarks";
-import { parsePositionSlots, type PositionSlot } from "@scoutreporter/core/position-slots";
+import { buildBestXiPool, scoreBestXiSlots } from "@scoutreporter/core/position-eligibility";
 import { DEFAULT_FORMATION, SLOT_LABEL } from "@scoutreporter/core/best-xi/formations";
 import { parseSlotSettings, resolveRole, settingsFor, type Role, type SlotSetting } from "@scoutreporter/core/best-xi/roles";
 import {
   currencyPrefix,
   formatMoney,
   parseBudgetInput,
-  parseTransferValue,
   parseWeeklyWage,
-  valueEstimate,
   type Valuation,
 } from "@scoutreporter/core/best-xi/money";
-import { solveBestXi, xiCostRange, type XiCandidate, type XiSlot } from "@scoutreporter/core/best-xi/solver";
-import type { AttributeKey } from "@scoutreporter/core/types/weights";
+import { solveBestXi, xiCostRange } from "@scoutreporter/core/best-xi/solver";
 import { FormationEditor, useRoleName } from "./FormationEditor";
 import { ScoreBasisToggle } from "./ScoreBasisToggle";
 import { PitchLineup, useFixed } from "./PitchLineup";
@@ -92,10 +90,12 @@ const VALUATIONS: Valuation[] = ["low", "mid", "high"];
 
 export default function BestXiClient() {
   const { state } = usePlayersData();
+  const { excludedFor, hasRestrictions, loading: careerLoading, storageError } = useCareerEligibility("scouting");
   const { players, caModels } = state;
   const profiles = useWeightProfiles();
   const t = useTranslations("bestXi");
   const tTerms = useTranslations("fm.terms");
+  const tRestrictions = useTranslations("players.restrictions");
 
   const [settings, setSettings] = useState<Settings>(DEFAULTS);
   const [hydrated, setHydrated] = useState(false);
@@ -134,54 +134,15 @@ export default function BestXiClient() {
   const money = (n: number) => formatMoney(n, currency, intlLocale);
 
   // Per player: where they can play and what they count for against the budget.
-  const pool = useMemo(() => {
-    const excluded = new Set(settings.excluded);
-    let unavailable = 0;
-    const eligible: { p: PlayerWithGroups; slots: Set<PositionSlot>; cost: number }[] = [];
-    for (const p of players) {
-      if (excluded.has(p.raw.uniqueId)) continue;
-      const value = parseTransferValue(p.raw.transferValueRange);
-      if (value.kind === "unavailable") {
-        unavailable++;
-        continue;
-      }
-      if (value.kind === "none" && !settings.includeFree) continue;
-      eligible.push({
-        p,
-        slots: new Set(parsePositionSlots(p.raw.position)),
-        cost: value.kind === "range" ? valueEstimate(value, settings.valuation) : 0,
-      });
-    }
-    return { eligible, unavailable };
-  }, [players, settings.excluded, settings.includeFree, settings.valuation]);
+  const pool = useMemo(() => buildBestXiPool(players, {
+    excluded: settings.excluded, includeFree: settings.includeFree, valuation: settings.valuation,
+  }), [players, settings.excluded, settings.includeFree, settings.valuation]);
 
   const outcome = useMemo<Outcome | null>(() => {
-    if (players.length === 0) return null;
+    if (players.length === 0 || careerLoading) return null;
     const roles = settings.slots.map((s) => resolveRole(s, profiles));
-    const byId = new Map<string, PlayerWithGroups>();
-    const groups = new Map<string, XiCandidate[]>();
-
-    const xiSlots: XiSlot[] = settings.slots.map((setting, i) => {
-      const role = roles[i];
-      const key = `${setting.slot}|${role.id}`;
-      let candidates = groups.get(key);
-      if (!candidates) {
-        candidates = [];
-        for (const { p, slots, cost } of pool.eligible) {
-          if (!slots.has(setting.slot)) continue;
-          const attrs = basis === "potential" ? p.potential?.attributes : undefined;
-          const score = weightedAverage(
-            (k: AttributeKey) => (attrs ? attrs[k] : p.raw[k]),
-            role.weights,
-            role.emphasis,
-          );
-          candidates.push({ id: p.raw.uniqueId, score, cost });
-          byId.set(p.raw.uniqueId, p);
-        }
-        groups.set(key, candidates);
-      }
-      return { key, candidates };
-    });
+    const byId = new Map(pool.eligible.map(({ p }) => [p.raw.uniqueId, p]));
+    const xiSlots = scoreBestXiSlots(pool.eligible, settings.slots, roles, basis, excludedFor);
 
     const res = solveBestXi(xiSlots, {
       minBudget: minBudget.value ?? undefined,
@@ -210,7 +171,7 @@ export default function BestXiClient() {
         };
       }),
     };
-  }, [players.length, settings.slots, profiles, pool, basis, minBudget.value, maxBudget.value]);
+  }, [players.length, settings.slots, profiles, pool, basis, minBudget.value, maxBudget.value, excludedFor, careerLoading]);
 
   const excludedPlayers = useMemo(() => {
     const ids = new Set(settings.excluded);
@@ -235,6 +196,8 @@ export default function BestXiClient() {
         </PageHeader>
 
         <CsvImportPanel testFixture="attribute" onImported={() => update({ excluded: [] })} />
+        {hasRestrictions && <RestrictedPlayers players={players} excludedFor={excludedFor} cohort="scouting" />}
+        {players.length > 0 && storageError && <Notice title={tRestrictions("careerManagement")}>{tRestrictions("recommendationsPaused")}</Notice>}
 
         {players.length === 0 && (
           <NoImport

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowRight, CircleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { GradeStamp } from "@scoutreporter/ui/components/GradeStamp";
+import { PlayerLink } from "@scoutreporter/ui/components/PlayerPanel";
 import { SegmentedControl } from "@scoutreporter/ui/components/SegmentedControl";
 import { SLOT_LABEL } from "@scoutreporter/core/best-xi/formations";
 import type { SlotSetting } from "@scoutreporter/core/best-xi/roles";
@@ -339,7 +340,7 @@ function FindingRow({
   const spot = f.index !== null ? slots[f.index].spot : null;
   const headline = t(`headline.${f.kind === "ageing" && f.successor ? "successor" : f.kind}`);
   const chip = (id: string, score: number, label?: string) => (
-    <PlayerChip name={name(id)} score={score} age={age(id)} label={label}>
+    <PlayerChip id={id} name={name(id)} score={score} age={age(id)} label={label}>
       {isInjured(fields.get(id)) && <Tag tone="red">{tSquad("injured")}</Tag>}
     </PlayerChip>
   );
@@ -411,10 +412,10 @@ function FindingRow({
       if (f.by === "stars") {
         evidence = (
           <>
-            <PlayerChip name={name(f.prospect.id)} score={null} age={f.prospect.age} />
+            <PlayerChip id={f.prospect.id} name={name(f.prospect.id)} score={null} age={f.prospect.age} />
             <Stars value={f.potentialStars} label={tTerms("potential")} />
             <span className="text-[13px] text-muted">{t("prospect.vs")}</span>
-            <PlayerChip name={name(f.starter.id)} score={null} />
+            <PlayerChip id={f.starter.id} name={name(f.starter.id)} score={null} />
             <Stars value={f.starterAbility} label={tSquad("ability")} />
           </>
         );
@@ -441,7 +442,7 @@ function FindingRow({
     case "status-benched":
       evidence = (
         <>
-          <PlayerChip name={name(f.id)} score={null} age={age(f.id)} />
+          <PlayerChip id={f.id} name={name(f.id)} score={null} age={age(f.id)} />
           <Tag tone="gold">{f.playingTime}</Tag>
           <span className="text-[13px] text-muted">{t(f.xi === 2 ? "statusBenched.secondOnly" : "statusBenched.neither")}</span>
         </>
@@ -535,7 +536,7 @@ function TeamSheetChanges({
                       <span className="flex flex-col gap-0.5">
                         <span className="flex items-center gap-1.5">
                           <Tag tone="red">{t("out")}</Tag>
-                          <PlayerChip name={name(ch.out.id)} score={ch.out.score} age={age(ch.out.id)} muted>
+                          <PlayerChip id={ch.out.id} name={name(ch.out.id)} score={ch.out.score} age={age(ch.out.id)} muted>
                             {injured(ch.out.id) && <Tag tone="red">{tSquad("injured")}</Tag>}
                           </PlayerChip>
                         </span>
@@ -561,7 +562,7 @@ function TeamSheetChanges({
                     {ch.in ? (
                       <span className="flex items-center gap-1.5">
                         <Tag tone="positive">{t("in")}</Tag>
-                        <PlayerChip name={name(ch.in.id)} score={ch.in.score} age={age(ch.in.id)} />
+                        <PlayerChip id={ch.in.id} name={name(ch.in.id)} score={ch.in.score} age={age(ch.in.id)} />
                       </span>
                     ) : (
                       <span className="text-[13px] text-muted">{t("nobodyPlaysThere")}</span>
@@ -585,7 +586,7 @@ function TeamSheetChanges({
           <span className="font-semibold text-ink">{t("alsoMoves")}</span>
           {selection.moves.map((m) => (
             <span key={m.id} className="inline-flex items-center gap-1.5">
-              <span className="font-semibold text-ink">{name(m.id)}</span>
+              <PlayerLink id={m.id} cohort="squad" className="font-semibold text-ink hover:text-accent hover:underline">{name(m.id)}</PlayerLink>
               {m.from && SLOT_LABEL[m.from]}
               <ArrowRight className="h-3.5 w-3.5" aria-label={t("to")} />
               <SpotBadge spot={slots[m.index].spot} />

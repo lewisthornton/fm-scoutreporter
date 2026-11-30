@@ -13,6 +13,7 @@ import { HighlightedAttributesProvider } from "@scoutreporter/ui/components/High
 import { SiteHeader } from "@scoutreporter/ui/components/SiteHeader";
 import { DesktopProvider } from "@scoutreporter/ui/desktop/DesktopProvider";
 import { PlayerPanelProvider } from "@scoutreporter/ui/components/PlayerPanel";
+import { CareerProvider } from "@scoutreporter/ui/components/CareerProvider";
 import { SettingsProvider } from "@scoutreporter/ui/components/Settings";
 import { DESKTOP_BUILD } from "@scoutreporter/ui/desktop/target";
 import { NextIntlClientProvider } from "next-intl";
@@ -138,6 +139,7 @@ export default async function RootLayout({
             <PlayersDataProvider>
               <StaffDataProvider>
                 <SquadDataProvider>
+                  <CareerProvider>
                   <HighlightedAttributesProvider>
                     {/* Desktop app only: scanning FM and stored scans. A pass-through on the website. */}
                     <DesktopProvider>
@@ -179,6 +181,7 @@ export default async function RootLayout({
                     </PlayerPanelProvider>
                     </DesktopProvider>
                   </HighlightedAttributesProvider>
+                  </CareerProvider>
                 </SquadDataProvider>
               </StaffDataProvider>
             </PlayersDataProvider>

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useEffect } from "react";
 import { usePlayersData } from "./PlayersDataProvider";
+import { useSquadData } from "./SquadDataProvider";
 import { PlayerLink, usePlayerPanel } from "./PlayerPanel";
 
 /**
@@ -8,8 +9,9 @@ import { PlayerLink, usePlayerPanel } from "./PlayerPanel";
  * player here, Ctrl/Cmd-click still opens the player page. The panel is not modal, so another
  * name can be clicked while it is open.
  */
-function PlayerNames({ openFirst, outfield }: { openFirst?: boolean; outfield?: boolean }) {
+function PlayerNames({ openFirst, outfield, squadLinks }: { openFirst?: boolean; outfield?: boolean; squadLinks?: boolean }) {
   const { state } = usePlayersData();
+  const { state: squad } = useSquadData();
   const panel = usePlayerPanel();
   // `outfield`: open the first player who is not a goalkeeper.
   const first = (outfield ? state.players.find((p) => !p.raw.position.startsWith("GK")) : state.players[0])?.raw.uniqueId;
@@ -27,6 +29,11 @@ function PlayerNames({ openFirst, outfield }: { openFirst?: boolean; outfield?: 
             {p.raw.player}
           </PlayerLink>{" "}
           <span className="text-muted">{p.raw.position}</span>
+          {squadLinks && squad.players.some((s) => s.raw.uniqueId === p.raw.uniqueId) && (
+            <PlayerLink id={p.raw.uniqueId} cohort="squad" className="ml-2 font-semibold hover:text-accent hover:underline">
+              Squad profile
+            </PlayerLink>
+          )}
         </li>
       ))}
     </ul>
@@ -58,4 +65,10 @@ export const OpenOutfield: Story = {
 export const OpenStandardExport: Story = {
   args: { openFirst: true },
   parameters: { appProviders: { players: "fm26" } },
+};
+
+/** Unassociated imports with overlapping UIDs, to exercise source-specific links and disabled editing. */
+export const IndependentDatasets: Story = {
+  args: { squadLinks: true },
+  parameters: { appProviders: { players: "squadHidden", squad: "squadHidden" } },
 };

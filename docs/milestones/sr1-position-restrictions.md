@@ -1,10 +1,18 @@
-# SR1 proposal for approval
+# SR1: Persistent player position restrictions
 
 A manager can open a squad player's profile, tick one or more excluded positions and undo each choice. For a left-footed D (RL), excluding DR preserves DL. Feet do not trigger exclusions in this milestone.
 
 ## Identity and persistence contract
 
-Store a versioned set of PositionSlot values per confirmed career workspace and observed FM Unique ID. Keep this store separate from imports so rules can be removed regardless of the current formation. The workspace is a user-created local container. Its key identifies their choice and makes no claim to be an observed FM save identifier. Create/select the container explicitly and associate each new CSV or scan with it before reusing restrictions. Bind that choice to the persisted import or snapshot so restart can restore it. A new unassociated import must never inherit the last active career by default. Switching contexts invalidates all cached candidate lists. A storage failure must be visible before promising persistence.
+Store a versioned set of PositionSlot values per confirmed career workspace and observed FM Unique ID. Keep this store separate from imports so rules can be removed regardless of the current formation. The workspace is a user-created local container. Its immutable key identifies their choice and makes no claim to be an observed FM save identifier. Create/select the container explicitly and associate each new CSV or scan with it before reusing restrictions. Bind that choice to the persisted import or snapshot so restart can restore it. A new unassociated import must never inherit the last active career by default. Switching contexts invalidates all cached candidate lists. A storage failure must be visible before promising persistence.
+
+### Career workflow
+
+- Create a career with a display name, rename it without changing its identity, or select an existing career from the Career bar. Selecting a career changes the proposed association, not the identity of already associated data.
+- For new website CSV imports, explicitly associate the scouting and squad datasets separately, including when both belong to the same career. A desktop scan's shared snapshot association covers its corresponding scouting and squad datasets. F9 and full-save scans follow the same explicit confirmation workflow.
+- Continue without career to dismiss the new-data association interaction: data remains usable, but persistent position editing is unavailable and no restrictions are inherited. Association can be confirmed later. Ordinary navigation does not require reconfirmation.
+- Reopening a previously associated stored scan restores its association. Restart restores the persisted selection and data associations. Replacement data requires explicit association; existing restrictions are retained independently, including those of players no longer present.
+- Editing requires a confirmed dataset association and validated, unambiguous UID. The profile shows the associated career, not merely a selected career. Scouting and squad records from different or unconfirmed careers do not share restrictions.
 
 | Input or change | Resolution |
 | --- | --- |
@@ -14,7 +22,9 @@ Store a versioned set of PositionSlot values per confirmed career workspace and 
 | Duplicate names or reused UID across saves | Separate by UID within the confirmed workspace and by workspace across careers. Quarantine conflicting UID records within an import or incompatible cross-cohort evidence. Ask the user to resolve the input. |
 | Blank, duplicate, malformed or ambiguous UID | Disable persistent editing for the affected rows with a reason and guidance to re-export with Unique ID. Never match by name or row order. A separate import cannot silently inherit an unresolved row's rules. |
 
-Use the existing import-store IndexedDB facility or an equivalent transactional store with per-player writes. Keep changes across import replacement. Avoid whole-workspace read/modify/write races and notify other open views after committing. Older installs start with empty rules. The UI should identify the career and player being edited, including when the panel resolves a scouting record before the matching squad record.
+Career persistence uses the separate, versioned `scoutreporter-careers` IndexedDB database. Career names, selected career, dataset associations and individual `(careerId, UID, PositionSlot)` restrictions occupy separate keyed records. Writes (including clear-all for a player) use read/write transactions; changes are announced after commit so other views refresh. Unlike ordinary import storage, career storage has no transient fallback that could incorrectly acknowledge a saved restriction. Invalid records are detected independently of unrelated valid records; unavailable storage and failed writes are reported. Older installs start with empty career rules and existing imports/scans can be explicitly associated. The UI identifies the career of the player record being edited, including distinguishing scouting and squad sources.
+
+New CSVs retain a fresh local UUID in a versioned string envelope alongside the original text. This preserves the existing localStorage fallback for ordinary imports. Pre-SR1 raw imports have a stable cohort-specific digest of their stored bytes; reimporting even identical bytes receives a fresh UUID. New desktop snapshot IDs append a random capture nonce, so deleting or pruning a scan cannot cause its association to be reused. Older snapshot IDs remain readable. On restart the desktop compares the remembered snapshot with the restored import sources, loading the durable scan again if a cohort is stale or missing. These identifiers describe local captures, not FM save identities. When career storage cannot be read, automatic XI recommendations are paused rather than calculated with a potentially incomplete set of rules; browsing remains available.
 
 ## Eligibility boundary
 
@@ -44,4 +54,4 @@ Run the following with synthetic records in CSV and desktop record workflows as 
 7. Compare a clean pre-SR1 profile and an empty restriction set against baseline XI, raw attributes, position strings, grades and scores. Verify clear-all restores these results.
 8. Edit from keyboard in panel/full page. Confirm focus, read-back, undo, immediate updates across screens, restart and clear feedback on a player with no eligible slots.
 
-Approval of the explicit workspace-association interaction is outstanding. No SR1 code is part of SR0.
+The owner approved the explicit workspace-association interaction for SR1. The implementation and its synthetic tests are subject to review; packaged and physical Windows results must be recorded separately in the [Windows verification checklist](../verification/windows.md). No SR1 implementation was part of SR0. Automatic footedness is deferred indefinitely as optional SR2 work, not a dependency of SR3–SR6.
