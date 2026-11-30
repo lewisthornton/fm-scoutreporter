@@ -90,7 +90,7 @@ const VALUATIONS: Valuation[] = ["low", "mid", "high"];
 
 export default function BestXiClient() {
   const { state } = usePlayersData();
-  const { excludedFor, hasRestrictions, loading: careerLoading, storageError } = useCareerEligibility("scouting");
+  const { excludedFor, candidateExcludedFor, hasRestrictions, loading: careerLoading, pauseReason } = useCareerEligibility("scouting");
   const { players, caModels } = state;
   const profiles = useWeightProfiles();
   const t = useTranslations("bestXi");
@@ -142,7 +142,7 @@ export default function BestXiClient() {
     if (players.length === 0 || careerLoading) return null;
     const roles = settings.slots.map((s) => resolveRole(s, profiles));
     const byId = new Map(pool.eligible.map(({ p }) => [p.raw.uniqueId, p]));
-    const xiSlots = scoreBestXiSlots(pool.eligible, settings.slots, roles, basis, excludedFor);
+    const xiSlots = scoreBestXiSlots(pool.eligible, settings.slots, roles, basis, candidateExcludedFor);
 
     const res = solveBestXi(xiSlots, {
       minBudget: minBudget.value ?? undefined,
@@ -171,7 +171,7 @@ export default function BestXiClient() {
         };
       }),
     };
-  }, [players.length, settings.slots, profiles, pool, basis, minBudget.value, maxBudget.value, excludedFor, careerLoading]);
+  }, [players.length, settings.slots, profiles, pool, basis, minBudget.value, maxBudget.value, candidateExcludedFor, careerLoading]);
 
   const excludedPlayers = useMemo(() => {
     const ids = new Set(settings.excluded);
@@ -197,7 +197,7 @@ export default function BestXiClient() {
 
         <CsvImportPanel testFixture="attribute" onImported={() => update({ excluded: [] })} />
         {hasRestrictions && <RestrictedPlayers players={players} excludedFor={excludedFor} cohort="scouting" />}
-        {players.length > 0 && storageError && <Notice title={tRestrictions("careerManagement")}>{tRestrictions("recommendationsPaused")}</Notice>}
+        {players.length > 0 && pauseReason && <Notice title={tRestrictions("careerManagement")}>{tRestrictions(pauseReason === "storage" ? "recommendationsPaused" : pauseReason)}</Notice>}
 
         {players.length === 0 && (
           <NoImport
@@ -211,7 +211,7 @@ export default function BestXiClient() {
           </NoImport>
         )}
 
-        {players.length > 0 && (
+        {players.length > 0 && !careerLoading && (
           <div className="grid items-start gap-5 lg:grid-cols-[20rem_minmax(0,1fr)]">
             <section aria-labelledby="xi-setup" className="panel">
               <div className="flex items-center justify-between border-b border-line px-4 py-3">

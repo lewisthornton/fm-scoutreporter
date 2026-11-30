@@ -5,16 +5,48 @@ import { parseTransferValue, valueEstimate, type Valuation } from "./best-xi/mon
 import type { SlotSetting, Role } from "./best-xi/roles";
 import type { XiSlot, XiCandidate } from "./best-xi/solver";
 import type { SquadSlotInput, SquadCandidate } from "./squad/analysis";
+import type { CareerSnapshot } from "./storage/career-store";
+import { confirmedCareerId } from "./storage/dataset-identity";
 
 /** Manager choices can remove familiar positions, never grant new ones or change their scores. */
 export function eligiblePositionSlots(position: string, excluded: ReadonlySet<PositionSlot>): PositionSlot[] {
   return parsePositionSlots(position).filter((slot) => !excluded.has(slot));
 }
 
-type ExcludedFor = (player: PlayerWithGroups) => ReadonlySet<PositionSlot>;
+type ExcludedFor = (player: PlayerWithGroups) => ReadonlySet<PositionSlot> | null;
 const EMPTY: ReadonlySet<PositionSlot> = new Set();
 const unrestricted: ExcludedFor = () => EMPTY;
 type Basis = "current" | "potential";
+
+export type RecommendationPolicy =
+  | { kind: "blocked"; reason: "invalidRecords" | "ambiguousIdentity" | "datasetUnavailable" | "storage" }
+  | { kind: "unassociated" }
+  | { kind: "associated"; careerId: string; validUids: ReadonlySet<string>; rules: ReadonlyMap<string, ReadonlySet<PositionSlot>> };
+
+/** UID-keyed squad/depth/team-sheet joins cannot reliably isolate duplicate or missing IDs.
+ * Pause the affected associated cohort; never guess which record a saved rule belongs to. */
+export function resolveRecommendationPolicy(snapshot: CareerSnapshot, datasetId: string | null,
+  players: readonly PlayerWithGroups[], validUids: ReadonlySet<string>, identityError = false): RecommendationPolicy {
+  if (snapshot.invalidRecords) return { kind: "blocked", reason: "invalidRecords" };
+  if (identityError) return { kind: "blocked", reason: "datasetUnavailable" };
+  const careerId = confirmedCareerId(snapshot, datasetId);
+  if (!careerId) return { kind: "unassociated" };
+  if (players.some(p => !validUids.has(p.raw.uniqueId))) return { kind: "blocked", reason: "ambiguousIdentity" };
+  return { kind: "associated", careerId, validUids, rules: snapshot.restrictions.get(careerId) ?? new Map() };
+}
+
+export function playerPositionRule(policy: RecommendationPolicy, uid: string):
+  { kind: "unresolved" } | { kind: "unassociated" } | { kind: "validated"; excluded: ReadonlySet<PositionSlot> } {
+  if (policy.kind === "blocked") return { kind: "unresolved" };
+  if (policy.kind === "unassociated") return { kind: "unassociated" };
+  return policy.validUids.has(uid) ? { kind: "validated", excluded: policy.rules.get(uid) ?? EMPTY } : { kind: "unresolved" };
+}
+
+/** Null deliberately means unresolved, distinct from a known empty set. */
+export function candidateExclusions(policy: RecommendationPolicy, uid: string): ReadonlySet<PositionSlot> | null {
+  const rule = playerPositionRule(policy, uid);
+  return rule.kind === "unresolved" ? null : rule.kind === "validated" ? rule.excluded : EMPTY;
+}
 
 /** Both automatic assignment paths use identical eligibility and cache by canonical slot/role. */
 function scoreEligibleSlots<T extends { p: PlayerWithGroups }, C>(
@@ -24,7 +56,10 @@ function scoreEligibleSlots<T extends { p: PlayerWithGroups }, C>(
   excludedFor: ExcludedFor,
   score: (entry: T, role: Role) => C,
 ): { key: string; candidates: C[] }[] {
-  const eligible = pool.map((entry) => ({ entry, at: new Set(eligiblePositionSlots(entry.p.raw.position, excludedFor(entry.p))) }));
+  const eligible = pool.flatMap((entry) => {
+    const excluded = excludedFor(entry.p);
+    return excluded === null ? [] : [{ entry, at: new Set(eligiblePositionSlots(entry.p.raw.position, excluded)) }];
+  });
   const cache = new Map<string, C[]>();
   return slots.map((setting, i) => {
     const role = roles[i];

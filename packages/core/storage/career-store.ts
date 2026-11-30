@@ -124,7 +124,17 @@ async function transaction<T>(
           try { callback(req.result); } catch (error) { fail(error); }
         };
       };
-      try { fn(tx.objectStore(STORE), onRequest, (result) => { value = result; }); }
+      try {
+        const store = tx.objectStore(STORE);
+        const run = () => fn(store, onRequest, (result) => { value = result; });
+        // Check integrity in the same serialized write transaction, before any mutation. A
+        // corrupt record may conceal an association or restriction even for another career.
+        if (mode === "readwrite") readEntries(store, onRequest, entries => {
+          if (snapshotFromEntries(entries).invalidRecords) throw new Error("Career storage integrity cannot be established");
+          run();
+        });
+        else run();
+      }
       catch (error) { fail(error); }
     });
   } finally {
@@ -139,16 +149,21 @@ function requireCareer(store: IDBObjectStore, onRequest: OnRequest, id: string, 
   });
 }
 
-export async function readCareerSnapshot(): Promise<CareerSnapshot> {
-  const entries = await transaction<Entry[]>("readonly", (store, onRequest, finish) => {
-    const entries: Entry[] = [];
-    onRequest(store.openCursor(), (cursor) => {
-      if (cursor) {
-        entries.push({ key: cursor.key, value: cursor.value });
-        cursor.continue();
-      } else finish(entries);
-    });
+function readEntries(store: IDBObjectStore, onRequest: OnRequest, finish: (entries: Entry[]) => void) {
+  const entries: Entry[] = [];
+  onRequest(store.openCursor(), (cursor) => {
+    if (cursor) {
+      entries.push({ key: cursor.key, value: cursor.value });
+      cursor.continue();
+    } else finish(entries);
   });
+}
+
+export async function readCareerSnapshot(): Promise<CareerSnapshot> {
+  return snapshotFromEntries(await transaction<Entry[]>("readonly", readEntries));
+}
+
+function snapshotFromEntries(entries: readonly Entry[]): CareerSnapshot {
   const careers: Career[] = [];
   let selectedId: string | null = null;
   let invalidRecords = false;

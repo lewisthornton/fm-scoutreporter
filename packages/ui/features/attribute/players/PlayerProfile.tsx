@@ -185,7 +185,7 @@ export function PlayerProfile({
 /** Only eligibility changes here; the profile's FM position and benchmark grades are untouched. */
 function ExcludedPositions({ player, cohort }: { player: PlayerWithGroups; cohort?: PlayerCohort }) {
   const t = useTranslations("players.restrictions");
-  const { careerName, reason, excluded, setExcluded, clear } = usePlayerRestrictions(player, cohort);
+  const { careerName, reason, excluded, setExcluded, clear, eligibilityUnknown } = usePlayerRestrictions(player, cohort);
   const familiar = new Set(parsePositionSlots(player.raw.position));
   const active = SLOT_ORDER.filter((slot) => excluded.has(slot));
   const eligibleSlots = new Set(eligiblePositionSlots(player.raw.position, excluded));
@@ -245,10 +245,12 @@ function ExcludedPositions({ player, cohort }: { player: PlayerWithGroups; cohor
       </div>
       <div className="mt-3 flex flex-wrap items-start justify-between gap-2 text-sm">
         <div>
-          <p className={active.length ? "font-semibold" : "text-muted"}>
-            {active.length ? t("active", { positions: active.join(", ") }) : t("none")}
-          </p>
-          <p className="text-muted">{eligible.length ? t("eligible", { positions: eligible.join(", ") }) : t("noEligible")}</p>
+          {eligibilityUnknown ? <p className="text-muted">{t("eligibilityUnknown")}</p> : <>
+            <p className={active.length ? "font-semibold" : "text-muted"}>
+              {active.length ? t("active", { positions: active.join(", ") }) : t("none")}
+            </p>
+            <p className="text-muted">{eligible.length ? t("eligible", { positions: eligible.join(", ") }) : t("noEligible")}</p>
+          </>}
         </div>
         <button
           type="button"
@@ -261,7 +263,7 @@ function ExcludedPositions({ player, cohort }: { player: PlayerWithGroups; cohor
         </button>
       </div>
       <p role="status" className="text-sm text-muted" aria-atomic="true">
-        {feedback === "saving" ? t("saving") : feedback === "saved" ? t("saved") : ""}
+        {feedback === "saving" ? t("saving") : feedback === "saved" && !eligibilityUnknown ? t("saved") : ""}
       </p>
       {feedback === "error" && <p role="alert" className="text-sm font-semibold text-red">{t("error")}</p>}
     </fieldset>

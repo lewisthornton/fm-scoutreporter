@@ -7,6 +7,7 @@ import { usePlayersData } from "@scoutreporter/ui/components/PlayersDataProvider
 import { useSquadData } from "@scoutreporter/ui/components/SquadDataProvider";
 import { useCareerEligibility } from "@scoutreporter/ui/components/CareerProvider";
 import { RestrictedPlayers } from "@scoutreporter/ui/components/RestrictedPlayers";
+import { PlayerLink } from "@scoutreporter/ui/components/PlayerPanel";
 import { ImportPanel, NoImport, STORAGE_FULL_MESSAGE } from "@scoutreporter/ui/components/ImportPanel";
 import { PageHeader } from "@scoutreporter/ui/components/PageHeader";
 import { Button } from "@scoutreporter/ui/components/Button";
@@ -64,12 +65,13 @@ function loadSettings(): Settings {
 export default function SquadClient() {
   const squad = useSquadData();
   const scouting = usePlayersData();
-  const { excludedFor: squadExcludedFor, careerId: squadCareer, hasRestrictions: squadHasRestrictions, loading: careerLoading, storageError } = useCareerEligibility("squad");
-  const { excludedFor: scoutExcludedFor, careerId: scoutingCareer } = useCareerEligibility("scouting");
+  const { excludedFor: squadExcludedFor, candidateExcludedFor: squadCandidateExcludedFor, careerId: squadCareer, hasRestrictions: squadHasRestrictions, loading: careerLoading, pauseReason } = useCareerEligibility("squad");
+  const { candidateExcludedFor: scoutExcludedFor, careerId: scoutingCareer, loading: scoutingLoading, pauseReason: scoutPauseReason } = useCareerEligibility("scouting");
   const compatibleRecruitment = recruitmentCompatible(squadCareer, scoutingCareer);
   const profiles = useWeightProfiles();
   const { players, caModels, fields, columns } = squad.state;
   const t = useTranslations("squad");
+  const tTerms = useTranslations("fm.terms");
   const tRestrictions = useTranslations("players.restrictions");
 
   const [settings, setSettings] = useState<Settings>(DEFAULTS);
@@ -107,7 +109,7 @@ export default function SquadClient() {
       else if (settings.excludeInjured && isInjured(f)) unavailable.set(id, "injured");
     }
     return analyseSquad({
-      slots: scoreSquadSlots(players, settings.slots, roles, basis, squadExcludedFor),
+      slots: scoreSquadSlots(players, settings.slots, roles, basis, squadCandidateExcludedFor),
       teamSheetSlots: columns?.picked && squadHasRestrictions
         ? scoreSquadSlots(players, settings.slots, roles, basis)
         : undefined,
@@ -130,7 +132,7 @@ export default function SquadClient() {
       potentialBasis: basis === "potential",
       unavailable,
     });
-  }, [players, fields, columns, settings.slots, settings.includeLoans, settings.excludeInjured, roles, basis, squadExcludedFor, squadHasRestrictions, careerLoading]);
+  }, [players, fields, columns, settings.slots, settings.includeLoans, settings.excludeInjured, roles, basis, squadCandidateExcludedFor, squadHasRestrictions, careerLoading]);
 
   // Scouting targets: the player import, minus anyone already in the squad.
   const scoutPool = useMemo(
@@ -139,9 +141,9 @@ export default function SquadClient() {
   );
   const scoutById = useMemo(() => new Map(scoutPool.map((p) => [p.raw.uniqueId, p])), [scoutPool]);
   const upgrades = useMemo(() => {
-    if (!analysis || scoutPool.length === 0) return null;
+    if (!analysis || scoutingLoading || scoutPool.length === 0) return null;
     return findUpgrades(analysis, scoreSquadSlots(scoutPool, settings.slots, roles, basis, scoutExcludedFor));
-  }, [analysis, scoutPool, settings.slots, roles, basis, scoutExcludedFor]);
+  }, [analysis, scoutPool, settings.slots, roles, basis, scoutExcludedFor, scoutingLoading]);
 
   const name = (id: string) => byId.get(id)?.raw.player ?? t("unknownPlayer");
   const age = (id: string) => byId.get(id)?.raw.age ?? 0;
@@ -199,7 +201,30 @@ export default function SquadClient() {
           </NoImport>
         )}
 
-        {players.length > 0 && storageError && <Notice title={tRestrictions("careerManagement")}>{tRestrictions("recommendationsPaused")}</Notice>}
+        {players.length > 0 && pauseReason && <Notice title={tRestrictions("careerManagement")}>{tRestrictions(pauseReason === "storage" ? "recommendationsPaused" : pauseReason)}</Notice>}
+        {players.length > 0 && pauseReason && (
+          <section className="panel" aria-labelledby="squad-observed">
+            <h2 id="squad-observed" className="section-title px-4 py-3">{t("import.titleCount", { count: players.length })}</h2>
+            <div className="overflow-x-auto">
+              <table className="data-table">
+                <thead><tr>
+                  <th className="px-3 py-2 text-left">{tTerms("player")}</th>
+                  <th className="px-3 py-2 text-left">{tTerms("position")}</th>
+                  {columns?.picked && <th className="px-3 py-2 text-left">{t("overview.teamSheet")}</th>}
+                </tr></thead>
+                <tbody>{players.map((p, i) => {
+                  // This is raw browsing only: never join team-sheet metadata on an ambiguous UID.
+                  const valid = squad.state.validUids.has(p.raw.uniqueId);
+                  return <tr key={i}>
+                    <td className="px-3 py-2">{valid ? <PlayerLink id={p.raw.uniqueId} cohort="squad" className="link">{p.raw.player}</PlayerLink> : p.raw.player}</td>
+                    <td className="px-3 py-2">{p.raw.position}</td>
+                    {columns?.picked && <td className="px-3 py-2">{valid ? fields.get(p.raw.uniqueId)?.picked ?? "–" : tRestrictions("eligibilityUnknown")}</td>}
+                  </tr>;
+                })}</tbody>
+              </table>
+            </div>
+          </section>
+        )}
         {analysis && (
           <div className="grid items-start gap-5 lg:grid-cols-[20rem_minmax(0,1fr)]">
             <section aria-labelledby="squad-setup" className="panel">
@@ -299,9 +324,11 @@ export default function SquadClient() {
                 excludedFor={squadExcludedFor}
               />
 
-              {!compatibleRecruitment && scoutingCount > 0 ? (
+              {scoutPauseReason && scoutingCount > 0 ? (
+                <Notice title={t("upgrades.title")}>{tRestrictions(scoutPauseReason === "storage" ? "recommendationsPaused" : scoutPauseReason)}</Notice>
+              ) : !compatibleRecruitment && scoutingCount > 0 ? (
                 <Notice title={t("upgrades.title")}>{tRestrictions("incompatibleRecruitment")}</Notice>
-              ) : (
+              ) : !scoutingLoading && (
                 <SquadUpgrades
                   upgrades={upgrades}
                   slots={settings.slots}

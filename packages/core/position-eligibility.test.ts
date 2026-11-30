@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { eligiblePositionSlots, scoreSquadSlots, buildBestXiPool, scoreBestXiSlots, recruitmentCompatible } from "./position-eligibility";
+import { eligiblePositionSlots, scoreSquadSlots, buildBestXiPool, scoreBestXiSlots, recruitmentCompatible, resolveRecommendationPolicy, playerPositionRule, candidateExclusions } from "./position-eligibility";
+import { validatedUids, compatibleCaptureUids } from "./storage/dataset-identity";
+import type { CareerSnapshot } from "./storage/career-store";
 import type { PositionSlot } from "./position-slots";
 import { analyseSquad, findUpgrades } from "./squad/analysis";
 import { solveBestXi, xiCostRange } from "./best-xi/solver";
@@ -31,6 +33,60 @@ function player(id: string, position: string, score: number, potential = score, 
 
 const none = new Set<PositionSlot>();
 const rules = (map: Record<string, PositionSlot[]>) => (p: PlayerWithGroups) => new Set(map[p.raw.uniqueId] ?? []);
+
+const saved: CareerSnapshot = { careers: [{ id: "A", name: "A" }, { id: "B", name: "B" }], selectedId: "A", associations: new Map([["a", "A"], ["b", "B"]]), restrictions: new Map([["A", new Map([["1", new Set<PositionSlot>(["DR"]) ]])]]), invalidRecords: false };
+
+test("unverifiable store blocks recommendations even if association or restriction was omitted", () => {
+  const players = [player("1", "D (RL)", 16)];
+  const valid = validatedUids(players.map(p => p.raw), true);
+  for (const snapshot of [{ ...saved, invalidRecords: true, restrictions: new Map() }, { ...saved, invalidRecords: true, associations: new Map() }]) {
+    const policy = resolveRecommendationPolicy(snapshot, "a", players, valid);
+    assert.deepEqual(policy, { kind: "blocked", reason: "invalidRecords" });
+    assert.equal(candidateExclusions(policy, "1"), null);
+  }
+});
+
+test("duplicate, missing and conflicting capture identity pause only the affected associated cohort", () => {
+  const original = [player("1", "D (RL)", 16), player("2", "D (C)", 15)];
+  const normal = validatedUids(original.map(p => p.raw), true);
+  for (const players of [[...original, player("1", "D (RL)", 19)], [...original, player("", "D (R)", 19)], [...original, player("bad", "DC", 19)]]) {
+    const valid = validatedUids(players.map(p => p.raw), true);
+    const policy = resolveRecommendationPolicy(saved, "a", players, valid);
+    assert.deepEqual(policy, { kind: "blocked", reason: "ambiguousIdentity" });
+    assert.equal(playerPositionRule(policy, "1").kind, "unresolved");
+    assert.equal(resolveRecommendationPolicy(saved, "b", original, normal).kind, "associated");
+    assert.equal(playerPositionRule(resolveRecommendationPolicy(saved, "fresh", players, valid), "1").kind, "unassociated");
+  }
+  const other = [player("1", "D (R)", 16), original[1]];
+  for (const [a,b] of [[original,other],[other,original]]) {
+    const valid = compatibleCaptureUids("a", "a", a.map(p=>p.raw), b.map(p=>p.raw), normal, normal);
+    assert.deepEqual(resolveRecommendationPolicy(saved,"a",a,valid), { kind:"blocked",reason:"ambiguousIdentity" });
+  }
+  const restored = resolveRecommendationPolicy(saved,"a",original,normal);
+  assert.deepEqual(playerPositionRule(restored,"1"),{kind:"validated",excluded:new Set(["DR"])});
+  assert.deepEqual(playerPositionRule(restored,"2"),{kind:"validated",excluded:none});
+  assert.deepEqual(playerPositionRule(resolveRecommendationPolicy({...saved,restrictions:new Map()},"a",original,normal),"1"),{kind:"validated",excluded:none});
+  assert.deepEqual(playerPositionRule(resolveRecommendationPolicy(saved,"b",original,normal),"1"),{kind:"validated",excluded:none});
+});
+
+test("unresolved policy cannot supply any candidate to either score builder, repeated slots or upgrades", () => {
+  const players = [player("1","D (RL), D (C)",16,19),player("1","D (C)",19),player("2","D (C)",15)];
+  const slots = [slotSetting("DR"),slotSetting("DCL"),slotSetting("DCR")];
+  const roles = slots.map(s=>resolveRole(s,[]));
+  const policy = resolveRecommendationPolicy(saved,"a",players,validatedUids(players.map(p=>p.raw),true));
+  const exclusions = (p:PlayerWithGroups)=>candidateExclusions(policy,p.raw.uniqueId);
+  const pool = buildBestXiPool(players,{excluded:[],includeFree:true,valuation:"mid"});
+  for(const basis of ["current","potential"] as const){
+    const squad=scoreSquadSlots(players,slots,roles,basis,exclusions);
+    assert.ok(squad.every(s=>!s.candidates.length));
+    const xi=scoreBestXiSlots(pool.eligible,slots,roles,basis,exclusions);
+    assert.ok(xi.every(s=>!s.candidates.length));
+    assert.equal(xiCostRange(xi),null);
+    assert.equal(solveBestXi(xi,{maxBudget:1000}).status,"infeasible");
+    const vacant=analyseSquad({slots:squad,players:[]});
+    assert.ok(findUpgrades(vacant,squad).every(u=>!u.candidates.length));
+  }
+});
 
 test("a side exclusion removes only existing familiarity, and removing it restores the original slots", () => {
   const position = "D (RL)";

@@ -18,7 +18,7 @@ export function CareerBar() {
   const [feedback, setFeedback] = useState<"saved" | "error" | null>(null);
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const current = snapshot.careers.find(c => c.id === snapshot.selectedId);
-  const disabled = status !== "ready" || busy || !!desktop?.loading;
+  const disabled = status !== "ready" || snapshot.invalidRecords || busy || !!desktop?.loading;
   const sharedScan = players.datasetId && players.datasetId === squad.datasetId && players.source;
   const entries: { id: string; kind: "scan" | "scouting" | "squad" }[] = [];
   if (players.datasetId) entries.push({ id: players.datasetId, kind: players.source && (sharedScan || !squad.datasetId) ? "scan" : "scouting" });
@@ -52,17 +52,17 @@ export function CareerBar() {
         {status === "loading" && <span role="status">{t("loadingCareers")}</span>}
         {status === "error" && <span role="alert">{t("storage")}</span>}
         {snapshot.invalidRecords && <span role="alert">{t("invalidRecords")}</span>}
-        {feedback && <span role={feedback === "error" ? "alert" : "status"}>{t(feedback === "error" ? "careerError" : "careerSaved")}</span>}
+        {feedback && (feedback === "error" || (status === "ready" && !snapshot.invalidRecords)) && <span role={feedback === "error" ? "alert" : "status"}>{t(feedback === "error" ? "careerError" : "careerSaved")}</span>}
         {entries.length > 0 && <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-1">
           {entries.map(({ id, kind }) => {
             const associated = snapshot.careers.find(c => c.id === snapshot.associations.get(id));
             return <div key={id} className="flex flex-wrap items-center gap-2">
-              <span>{t(`${kind}Career`)}: <strong>{associated?.name ?? t("unassociatedLabel")}</strong></span>
+              <span>{t(`${kind}Career`)}: <strong>{associated?.name ?? t(snapshot.invalidRecords || status !== "ready" ? "associationUnknown" : "unassociatedLabel")}</strong></span>
               {!associated && <button type="button" className={button} disabled={disabled || !current}
                 onClick={() => current && void act(() => associate(id, current.id))}>{t(`associate${kind === "scan" ? "Scan" : kind === "scouting" ? "Scouting" : "Squad"}`)}</button>}
             </div>;
           })}
-          {pending.length > 0 && <>
+          {pending.length > 0 && !snapshot.invalidRecords && status === "ready" && <>
             <span className="text-muted">{t("associatePrompt")}</span>
             <button type="button" className={button} onClick={() => setDismissed(previous => new Set([...previous, ...pending.map(entry => entry.id)]))}>{t("continueWithout")}</button>
           </>}

@@ -191,6 +191,23 @@ test("clearing a player's rules rolls back if that player's persisted key is mal
   assert.deepEqual((await readCareerSnapshot()).restrictions.get(career.id)?.get("1"), new Set(["DR"]));
 });
 
+test("integrity failure blocks writes without altering valid restrictions or associations", async () => {
+  const career = await createCareer("Career");
+  await associateDataset("valid", career.id);
+  await setPositionRestriction(career.id, "1", "DR", true);
+  await writeInvalidRecords([[["association", "broken"], { version: 99, datasetId: "broken", careerId: career.id }]]);
+  await assert.rejects(setPositionRestriction(career.id, "1", "DR", false));
+  await assert.rejects(clearPositionRestrictions(career.id, "1"));
+  await assert.rejects(associateDataset("new", career.id));
+  await assert.rejects(renameCareer(career.id, "Renamed"));
+  const snapshot = await readCareerSnapshot();
+  assert.equal(snapshot.invalidRecords, true);
+  assert.deepEqual(snapshot.restrictions.get(career.id)?.get("1"), new Set(["DR"]));
+  assert.equal(snapshot.associations.get("valid"), career.id);
+  assert.equal(snapshot.associations.has("new"), false);
+  assert.equal(snapshot.careers[0].name, "Career");
+});
+
 test("committed writes notify same-view subscribers, but rejected writes do not", async () => {
   let count = 0;
   const unsubscribe = subscribeCareers(() => { count++; });

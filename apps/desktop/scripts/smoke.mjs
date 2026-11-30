@@ -443,6 +443,37 @@ try {
   await navigate(page, "/desktop");
   await navigate(page, playerPath);
   check("SR1 reversed restriction remains removed after navigation", (await expectExclusion(page, "DR", false, true)) && (await expectExclusion(page, "DL", false, true)));
+
+  // Audit closeout: deliberately invalidate one saved rule ONLY in this script's disposable
+  // profile, after all normal workflow checks. Never rewrite or repair the fixture afterwards.
+  check("SR1 audit fixture saves DR before integrity failure", await editExclusion(page, "DR", true));
+  const invalidated = await page.eval(`new Promise((resolve, reject) => {
+    const req = indexedDB.open('scoutreporter-careers', 1);
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const db = req.result;
+      const tx = db.transaction('records', 'readwrite');
+      let changed = false;
+      const cursor = tx.objectStore('records').openCursor();
+      cursor.onsuccess = () => {
+        const row = cursor.result;
+        if (!row) return;
+        if (row.key[0] === 'restriction' && row.key[2] === ${JSON.stringify(String(twoSided.uid))} && row.key[3] === 'DR') {
+          row.update({ ...row.value, version: 99 });
+          changed = true;
+        } else row.continue();
+      };
+      tx.oncomplete = () => { db.close(); resolve(changed); };
+      tx.onabort = () => { db.close(); reject(tx.error); };
+    };
+  })`);
+  check("SR1 audit synthetic malformed record injected", invalidated === true);
+  await navigate(page, "/squad");
+  check("SR1 audit invalid restriction pauses Squad but keeps the observed roster", await waitFor(page, `document.body.innerText.includes('Automatic recommendations are paused') && !document.querySelector('#squad-setup') && document.querySelector('section[aria-labelledby="squad-observed"]')?.innerText.includes(${JSON.stringify(twoSided.name)})`));
+  await navigate(page, "/players/best-xi");
+  check("SR1 audit invalid restriction pauses Best XI rather than reporting infeasibility", await waitFor(page, "document.body.innerText.includes('Automatic recommendations are paused') && !document.querySelector('#xi-setup') && !document.body.innerText.includes('Not enough players to fill this formation.')"));
+  await navigate(page, playerPath);
+  check("SR1 audit profile remains readable but editing and eligibility claims are disabled", await waitFor(page, `document.querySelector('main')?.innerText.includes(${JSON.stringify(twoSided.name)}) && document.body.innerText.includes('Position eligibility cannot be established.') && (${exclusion("DR")})?.disabled === true`));
   await checkNoRemoteScripts(page);
   const afterRestartForbidden = page.requests.filter(forbiddenRequest);
   check("SR1 after restart makes no upstream telemetry or remote script requests", afterRestartForbidden.length === 0, JSON.stringify(afterRestartForbidden));
